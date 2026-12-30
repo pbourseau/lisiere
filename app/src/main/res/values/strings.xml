@@ -79,6 +79,7 @@
     <string name="weather_line">%1$d° et %2$s</string>
     <string name="departure">Départ</string>
     <string name="quick_clock">Quelle appli pour l’horloge ?</string>
+    <string name="quick_calendar">Quelle appli pour l’agenda ?</string>
     <string name="quick_weather">Quelle appli pour la météo ?</string>
     <string name="quick_navigation">Quelle appli pour la navigation ?</string>
     <string name="quick_text">Lisière retiendra ton choix. Pour en changer, fais un appui long au même endroit.</string>

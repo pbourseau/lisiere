@@ -12,8 +12,8 @@ alphabet à parcourir du pouce.
   de l'ouvrir.
 - **Messages** : le dernier reçu s'affiche sous l'appli, et tu peux y répondre sans l'ouvrir.
 - **Agenda, musique et météo** sous l'horloge, chacun activable séparément.
-- **Raccourcis** : touche l'heure, la météo ou « Départ » pour ouvrir l'horloge, la météo ou la
-  navigation ; appui long pour choisir une autre appli.
+- **Raccourcis** : touche l'heure, la date, la météo ou « Départ » pour ouvrir l'horloge, l'agenda, la
+  météo ou la navigation ; appui long pour choisir une autre appli.
 - **Widgets** empilés sous l'horloge : glisse de côté pour passer de l'un à l'autre, appui long pour les
   modifier.
 - **Temps d'écran** du jour, appli par appli, et une limite au-delà de laquelle Lisière demande

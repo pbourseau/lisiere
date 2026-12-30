@@ -13,8 +13,8 @@ enum class Background { PHONE, DUSK, LAGOON, NIGHT }
 
 enum class WidgetHeight(val dp: Int) { SMALL(110), MEDIUM(180), LARGE(280) }
 
-/** Les applis qu'on ouvre depuis l'horloge, la météo et le bouton « Départ ». */
-enum class QuickApp { CLOCK, WEATHER, NAVIGATION }
+/** Les applis qu'on ouvre depuis l'horloge, la date, la météo et le bouton « Départ ». */
+enum class QuickApp { CLOCK, CALENDAR, WEATHER, NAVIGATION }
 
 /** Où prendre la météo. */
 enum class WeatherPlace { NONE, CITY, POSITION }

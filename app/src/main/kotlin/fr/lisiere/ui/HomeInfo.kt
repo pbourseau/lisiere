@@ -128,7 +128,7 @@ private fun Clock(viewModel: LauncherViewModel, now: Long, weather: Weather?) {
     Column {
         Text(time, Modifier.opens(QuickApp.CLOCK, viewModel), color = Color.White, fontSize = 72.sp, lineHeight = 76.sp, letterSpacing = (-0.03).em, fontWeight = FontWeight.Light, maxLines = 1, style = shadow)
         FlowRow(itemVerticalAlignment = Alignment.CenterVertically) {
-            Text(if (weather == null) date else "$date, ", fontSize = 16.sp, lineHeight = 21.sp, style = shadow)
+            Text(if (weather == null) date else "$date, ", Modifier.opens(QuickApp.CALENDAR, viewModel).padding(vertical = 10.dp), fontSize = 16.sp, lineHeight = 21.sp, style = shadow)
             if (weather != null) {
                 Text(stringResource(R.string.weather_line, weather.degrees, nameOf(weather)), Modifier.opens(QuickApp.WEATHER, viewModel).padding(vertical = 10.dp), fontSize = 16.sp, lineHeight = 21.sp, style = shadow)
             }

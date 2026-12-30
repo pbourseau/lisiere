@@ -136,6 +136,7 @@ class AppRepository(private val context: Context, scope: CoroutineScope) {
 
     private fun intentOf(use: QuickApp) = when (use) {
         QuickApp.CLOCK -> Intent(AlarmClock.ACTION_SHOW_ALARMS)
+        QuickApp.CALENDAR -> Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR)
         QuickApp.WEATHER -> Intent(Intent.ACTION_MAIN).addCategory("android.intent.category.APP_WEATHER")
         QuickApp.NAVIGATION -> Intent(Intent.ACTION_VIEW, "geo:0,0".toUri())
     }

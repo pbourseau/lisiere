@@ -220,7 +220,7 @@ private fun MessageList(app: ShownApp, viewModel: LauncherViewModel) {
     }
 }
 
-/** Choisit l'appli de l'horloge, de la météo ou du bouton « Départ » ; elle sera retenue. */
+/** Choisit l'appli de l'horloge, de l'agenda, de la météo ou du bouton « Départ » ; elle sera retenue. */
 @Composable
 private fun QuickChoice(sheet: Sheet.QuickChoice, viewModel: LauncherViewModel, catalog: Catalog) {
     val suited = remember(sheet.use, catalog) { viewModel.repository.candidatesFor(sheet.use, viewModel.repository.apps.value.orEmpty()).mapNotNull(catalog::app) }
@@ -229,6 +229,7 @@ private fun QuickChoice(sheet: Sheet.QuickChoice, viewModel: LauncherViewModel, 
         stringResource(
             when (sheet.use) {
                 QuickApp.CLOCK -> R.string.quick_clock
+                QuickApp.CALENDAR -> R.string.quick_calendar
                 QuickApp.WEATHER -> R.string.quick_weather
                 QuickApp.NAVIGATION -> R.string.quick_navigation
             },
