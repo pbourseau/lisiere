@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Lisière</string>
+    <string name="lock_service">Lisière : éteindre l’écran</string>
+    <string name="lock_service_description">Éteint l’écran quand tu touches deux fois le fond de l’accueil. Le service ne lit rien de ce qui est affiché.</string>
+
+    <string name="set_default">Définir comme écran d’accueil</string>
+    <string name="settings_hint">Appui long sur le fond pour les réglages</string>
+    <string name="alphabet">Alphabet</string>
+    <string name="home">Accueil</string>
+    <string name="search">Rechercher</string>
+    <string name="no_result">Aucune appli trouvée</string>
+    <string name="work_app">%s (pro)</string>
+    <string name="launch_failed">Impossible d’ouvrir cette appli</string>
+
+    <string name="pause_title">Vraiment ouvrir %s ?</string>
+    <string name="pause_text">Prends une seconde pour y penser.</string>
+    <string name="pause_leave">Non, revenir à l’accueil</string>
+    <string name="pause_wait">Ouvrir dans %d s</string>
+    <string name="pause_open">Ouvrir quand même</string>
+
+    <string name="name">Nom affiché</string>
+    <string name="rename">Renommer</string>
+    <string name="favorite_add">Ajouter aux favoris</string>
+    <string name="favorite_remove">Retirer des favoris</string>
+    <string name="move_up">Monter</string>
+    <string name="move_down">Descendre</string>
+    <string name="folder_put">Ranger dans un dossier</string>
+    <string name="folder_take_out">Sortir du dossier</string>
+    <string name="folder_new">Nom du nouveau dossier</string>
+    <string name="folder_create">Créer le dossier</string>
+    <string name="folder_delete">Supprimer le dossier</string>
+    <string name="folder_empty">Ce dossier est vide.</string>
+    <string name="pause_enable">Demander confirmation avant d’ouvrir</string>
+    <string name="pause_disable">Ouvrir sans confirmation</string>
+    <string name="hide">Masquer</string>
+    <string name="app_info">Infos sur l’appli</string>
+    <string name="uninstall">Désinstaller</string>
+
+    <string name="settings">Réglages</string>
+    <string name="setting_icons">Icônes</string>
+    <string name="icons_color">Couleur</string>
+    <string name="icons_mono">Discrètes</string>
+    <string name="icons_none">Texte seul</string>
+    <string name="setting_font">Police</string>
+    <string name="font_system">Système</string>
+    <string name="setting_text_size">Taille du texte</string>
+    <string name="size_small">Petite</string>
+    <string name="size_normal">Normale</string>
+    <string name="size_large">Grande</string>
+    <string name="setting_background">Fond</string>
+    <string name="background_phone">Celui du téléphone</string>
+    <string name="background_dusk">Crépuscule</string>
+    <string name="background_lagoon">Lagon</string>
+    <string name="background_night">Nuit</string>
+    <string name="setting_rail">Alphabet</string>
+    <string name="side_right">À droite</string>
+    <string name="side_left">À gauche</string>
+    <string name="setting_status_bar">Barre d’état</string>
+    <string name="visible">Visible</string>
+    <string name="hidden">Masquée</string>
+    <string name="setting_lock">Double tap pour éteindre l’écran</string>
+    <string name="lock_on">Actif</string>
+    <string name="lock_explanation">Android demande pour cela d’activer le service d’accessibilité de Lisière. Il ne lit rien de ce qui est affiché.</string>
+    <string name="lock_enable">Ouvrir les réglages d’accessibilité</string>
+    <string name="setting_hidden_apps">Applis masquées</string>
+    <string name="hidden_apps_none">Aucune. Appui long sur une appli pour la masquer.</string>
+    <string name="show_again">Réafficher</string>
+</resources>

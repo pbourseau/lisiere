@@ -1,0 +1,151 @@
+package fr.lisiere.apps
+
+import android.content.Context
+import android.content.Intent
+import android.content.pm.LauncherActivityInfo
+import android.content.pm.LauncherApps
+import android.graphics.Bitmap
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
+import android.graphics.drawable.AdaptiveIconDrawable
+import android.graphics.drawable.Drawable
+import android.net.Uri
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.Process
+import android.os.UserHandle
+import android.os.UserManager
+import android.provider.MediaStore
+import android.provider.Telephony
+import android.util.LruCache
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.drawable.toBitmap
+import androidx.core.net.toUri
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** Les applis du téléphone, profil professionnel compris ; la liste suit les installations et les suppressions. */
+class AppRepository(private val context: Context, scope: CoroutineScope) {
+    private val launcherApps = context.getSystemService(LauncherApps::class.java)
+    private val users = context.getSystemService(UserManager::class.java)
+
+    @Volatile
+    private var infos: Map<String, LauncherActivityInfo> = emptyMap()
+    private val icons = LruCache<String, ImageBitmap>(300)
+    private val reloads = Channel<Unit>(Channel.CONFLATED)
+
+    private val _apps = MutableStateFlow<List<AppEntry>?>(null)
+
+    /** `null` tant que la première lecture n'est pas finie. */
+    val apps: StateFlow<List<AppEntry>?> = _apps.asStateFlow()
+
+    private val callback = object : LauncherApps.Callback() {
+        override fun onPackageRemoved(packageName: String, user: UserHandle) = reload()
+        override fun onPackageAdded(packageName: String, user: UserHandle) = reload()
+        override fun onPackageChanged(packageName: String, user: UserHandle) = reload()
+        override fun onPackagesAvailable(packageNames: Array<String>, user: UserHandle, replacing: Boolean) = reload()
+        override fun onPackagesUnavailable(packageNames: Array<String>, user: UserHandle, replacing: Boolean) = reload()
+    }
+
+    init {
+        launcherApps.registerCallback(callback, Handler(Looper.getMainLooper()))
+        scope.launch(Dispatchers.IO) {
+            for (request in reloads) load()
+        }
+        reload()
+    }
+
+    fun close() = launcherApps.unregisterCallback(callback)
+
+    private fun reload() {
+        reloads.trySend(Unit)
+    }
+
+    private fun load() {
+        val found = launcherApps.profiles.flatMap { user ->
+            val serial = users.getSerialNumberForUser(user)
+            launcherApps.getActivityList(null, user).map { "${it.componentName.flattenToString()}@$serial" to it }
+        }
+        infos = found.toMap()
+        _apps.value = found.map { (id, info) ->
+            AppEntry(
+                id = id,
+                label = info.label.toString(),
+                packageName = info.componentName.packageName,
+                work = info.user != Process.myUserHandle(),
+                updatedAt = runCatching { context.packageManager.getPackageInfo(info.componentName.packageName, 0).lastUpdateTime }.getOrDefault(0),
+            )
+        }
+    }
+
+    /** Lance l'appli ; `false` si le système refuse (appli supprimée entre-temps, profil en pause…). */
+    fun launch(id: String): Boolean = withInfo(id) { launcherApps.startMainActivity(it.componentName, it.user, null, null) }
+
+    fun showInfo(id: String): Boolean = withInfo(id) { launcherApps.startAppDetailsActivity(it.componentName, it.user, null, null) }
+
+    fun uninstall(id: String): Boolean = withInfo(id) {
+        context.startActivity(
+            Intent(Intent.ACTION_DELETE, Uri.fromParts("package", it.componentName.packageName, null))
+                .putExtra(Intent.EXTRA_USER, it.user)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+    }
+
+    private fun withInfo(id: String, action: (LauncherActivityInfo) -> Unit): Boolean {
+        val info = infos[id] ?: return false
+        return runCatching { action(info) }.isSuccess
+    }
+
+    /** Les applis par défaut du téléphone (appels, messages, web, photo), pour un premier accueil utile. */
+    fun suggestedFavorites(entries: List<AppEntry>): List<String> {
+        fun handler(intent: Intent) = context.packageManager.resolveActivity(intent, 0)?.activityInfo?.packageName
+        return listOf(
+            handler(Intent(Intent.ACTION_DIAL)),
+            Telephony.Sms.getDefaultSmsPackage(context),
+            handler(Intent(Intent.ACTION_VIEW, "https://example.org".toUri()).addCategory(Intent.CATEGORY_BROWSABLE)),
+            handler(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)),
+        ).mapNotNull { name -> entries.firstOrNull { it.packageName == name && !it.work }?.id }.distinct()
+    }
+
+    fun cachedIcon(app: AppEntry, mono: Boolean): ImageBitmap? = icons[iconKey(app, mono)]
+
+    suspend fun icon(app: AppEntry, mono: Boolean): ImageBitmap? = cachedIcon(app, mono) ?: withContext(Dispatchers.IO) {
+        val info = infos[app.id] ?: return@withContext null
+        val drawable = runCatching { if (mono) info.getIcon(0) else info.getBadgedIcon(0) }.getOrNull() ?: return@withContext null
+        val bitmap = if (mono) monochrome(drawable) else drawable.toBitmap(ICON_SIZE, ICON_SIZE)
+        bitmap.asImageBitmap().also { icons.put(iconKey(app, mono), it) }
+    }
+
+    private fun iconKey(app: AppEntry, mono: Boolean) = "${app.id}|${app.updatedAt}|$mono"
+
+    /** La version à une couleur fournie par l'appli ; à défaut, son icône en gris. */
+    private fun monochrome(icon: Drawable): Bitmap {
+        val layer = if (Build.VERSION.SDK_INT >= 33) (icon as? AdaptiveIconDrawable)?.monochrome else null
+        if (layer == null) {
+            val grey = icon.mutate()
+            grey.colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0f) })
+            return grey.toBitmap(ICON_SIZE, ICON_SIZE)
+        }
+        val bitmap = createBitmap(ICON_SIZE, ICON_SIZE)
+        // Un calque d'icône adaptative dépasse d'un quart de chaque côté de la partie visible.
+        val margin = ICON_SIZE / 4
+        layer.mutate().apply {
+            setTint(android.graphics.Color.WHITE)
+            setBounds(-margin, -margin, ICON_SIZE + margin, ICON_SIZE + margin)
+        }.draw(android.graphics.Canvas(bitmap))
+        return bitmap
+    }
+
+    private companion object {
+        const val ICON_SIZE = 144
+    }
+}

@@ -1,0 +1,230 @@
+package fr.lisiere.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import fr.lisiere.LauncherViewModel
+import fr.lisiere.Page
+import fr.lisiere.R
+import fr.lisiere.Sheet
+import fr.lisiere.apps.Catalog
+import fr.lisiere.apps.ShownApp
+import fr.lisiere.config.Folder
+import fr.lisiere.config.LauncherConfig
+import kotlinx.coroutines.delay
+
+private const val PAUSE_SECONDS = 5
+
+@Composable
+fun SheetContent(sheet: Sheet, viewModel: LauncherViewModel, catalog: Catalog, config: LauncherConfig) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(32.dp))
+            .background(Panel)
+            // Un toucher sur le panneau ne doit pas atteindre le voile, qui le fermerait.
+            .clickable(interactionSource = null, indication = null) {}
+            .verticalScroll(rememberScrollState())
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        CompositionLocalProvider(LocalTextStyle provides LocalTextStyle.current.copy(color = PanelInk)) {
+            when (sheet) {
+                is Sheet.AppMenu -> catalog.app(sheet.app)?.let { AppMenu(it, viewModel, catalog, config) }
+                is Sheet.FolderChoice -> FolderChoice(sheet.app, viewModel, config)
+                is Sheet.FolderMenu -> config.folder(sheet.folder)?.let { FolderMenu(it, viewModel, catalog) }
+                is Sheet.FolderContent -> config.folder(sheet.folder)?.let { FolderContent(it, viewModel, catalog) }
+                is Sheet.Pause -> catalog.app(sheet.app)?.let { Pause(it, viewModel) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AppMenu(app: ShownApp, viewModel: LauncherViewModel, catalog: Catalog, config: LauncherConfig) {
+    fun apply(change: (LauncherConfig) -> LauncherConfig) {
+        viewModel.update(change)
+        viewModel.closeSheet()
+    }
+    Title(nameOf(app))
+    NameField(app.name, stringResource(R.string.rename)) { name -> apply { it.renameApp(app.id, name) } }
+    val favorite = app.id in config.favorites.orEmpty()
+    if (favorite) MoveButtons(app.id, viewModel, catalog)
+    SheetButton(stringResource(if (favorite) R.string.favorite_remove else R.string.favorite_add)) { apply { it.toggleFavorite(app.id) } }
+    if (config.folderOf(app.id) == null) {
+        SheetButton(stringResource(R.string.folder_put)) { viewModel.show(Sheet.FolderChoice(app.id)) }
+    } else {
+        SheetButton(stringResource(R.string.folder_take_out)) { apply { it.takeOut(app.id) } }
+    }
+    SheetButton(stringResource(if (app.id in config.paused) R.string.pause_disable else R.string.pause_enable)) { apply { it.togglePause(app.id) } }
+    SheetButton(stringResource(R.string.hide)) { apply { it.hide(app.id) } }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        SheetButton(stringResource(R.string.app_info), Modifier.weight(1f)) { viewModel.showInfo(app.id) }
+        SheetButton(stringResource(R.string.uninstall), Modifier.weight(1f)) { viewModel.uninstall(app.id) }
+    }
+}
+
+@Composable
+private fun FolderChoice(app: String, viewModel: LauncherViewModel, config: LauncherConfig) {
+    Title(stringResource(R.string.folder_put))
+    config.folders.forEach { folder ->
+        SheetButton(folder.name) {
+            viewModel.update { it.putInFolder(folder.id, app) }
+            viewModel.show(Page.Home)
+        }
+    }
+    Text(stringResource(R.string.folder_new), Modifier.padding(top = 6.dp), fontSize = 14.sp)
+    NameField("", stringResource(R.string.folder_create)) { viewModel.createFolder(it, app) }
+}
+
+@Composable
+private fun FolderMenu(folder: Folder, viewModel: LauncherViewModel, catalog: Catalog) {
+    Title(folder.name)
+    NameField(folder.name, stringResource(R.string.rename)) { name ->
+        viewModel.update { it.renameFolder(folder.id, name) }
+        viewModel.closeSheet()
+    }
+    MoveButtons(folder.id, viewModel, catalog)
+    SheetButton(stringResource(R.string.folder_delete)) {
+        viewModel.update { it.deleteFolder(folder.id) }
+        viewModel.closeSheet()
+    }
+}
+
+@Composable
+private fun FolderContent(folder: Folder, viewModel: LauncherViewModel, catalog: Catalog) {
+    val apps = catalog.inFolder(folder)
+    Title(folder.name)
+    if (apps.isEmpty()) Text(stringResource(R.string.folder_empty), fontSize = 15.sp)
+    apps.chunked(3).forEach { line ->
+        Row {
+            line.forEach { app ->
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(16.dp))
+                        .combinedClickable(onClick = { viewModel.open(app.id) }, onLongClick = { viewModel.show(Sheet.AppMenu(app.id)) })
+                        .padding(vertical = 10.dp, horizontal = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    AppIcon(app, mono = false, viewModel.repository)
+                    Text(nameOf(app), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            repeat(3 - line.size) { Box(Modifier.weight(1f)) }
+        }
+    }
+}
+
+@Composable
+private fun Pause(app: ShownApp, viewModel: LauncherViewModel) {
+    var left by remember(app.id) { mutableIntStateOf(PAUSE_SECONDS) }
+    LaunchedEffect(app.id) {
+        while (left > 0) {
+            delay(1_000)
+            left--
+        }
+    }
+    Title(stringResource(R.string.pause_title, app.name))
+    Text(stringResource(R.string.pause_text), Modifier.padding(bottom = 6.dp), fontSize = 15.sp)
+    SheetButton(stringResource(R.string.pause_leave), strong = true) { viewModel.show(Page.Home) }
+    SheetButton(if (left > 0) stringResource(R.string.pause_wait, left) else stringResource(R.string.pause_open), enabled = left == 0) { viewModel.launch(app.id) }
+}
+
+@Composable
+private fun MoveButtons(id: String, viewModel: LauncherViewModel, catalog: Catalog) {
+    val shown = catalog.home.map { it.id }
+    val index = shown.indexOf(id)
+    // Le panneau reste ouvert, pour déplacer de plusieurs places d'affilée.
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        SheetButton(stringResource(R.string.move_up), Modifier.weight(1f), enabled = index > 0) { viewModel.update { it.move(id, -1, shown) } }
+        SheetButton(stringResource(R.string.move_down), Modifier.weight(1f), enabled = index in 0 until shown.lastIndex) { viewModel.update { it.move(id, 1, shown) } }
+    }
+}
+
+@Composable
+private fun Title(text: String) {
+    Text(text, Modifier.padding(bottom = 4.dp), fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+}
+
+@Composable
+private fun NameField(initial: String, action: String, onDone: (String) -> Unit) {
+    var name by remember(initial) { mutableStateOf(initial) }
+    BasicTextField(
+        value = name,
+        onValueChange = { name = it },
+        modifier = Modifier.fillMaxWidth(),
+        singleLine = true,
+        textStyle = LocalTextStyle.current.copy(fontSize = 16.sp),
+        cursorBrush = SolidColor(PanelInk),
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = { onDone(name) }),
+        decorationBox = { field ->
+            Box(
+                Modifier.background(Color.White, RoundedCornerShape(14.dp)).border(1.dp, Color(0xFFB9B1AC), RoundedCornerShape(14.dp)).heightIn(min = 48.dp).padding(horizontal = 14.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) { field() }
+        },
+    )
+    // Rien à valider tant que le nom n'a pas changé.
+    if (name != initial) SheetButton(action, strong = true) { onDone(name) }
+}
+
+@Composable
+private fun SheetButton(text: String, modifier: Modifier = Modifier, strong: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
+    PillButton(text, if (strong) PanelStrong else PanelButton, if (strong) Color.White else PanelInk, modifier.fillMaxWidth(), enabled, onClick)
+}
+
+@Composable
+fun PillButton(text: String, ground: Color, ink: Color, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
+    Box(
+        modifier
+            .clip(RoundedCornerShape(24.dp))
+            .background(ground)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 18.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, color = if (enabled) ink else ink.copy(alpha = 0.5f), fontSize = 16.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
+    }
+}

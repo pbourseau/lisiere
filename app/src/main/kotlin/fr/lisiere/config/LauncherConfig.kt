@@ -1,0 +1,90 @@
+package fr.lisiere.config
+
+import kotlinx.serialization.Serializable
+
+enum class IconStyle { COLOR, MONO, NONE }
+
+enum class LauncherFont { FIGTREE, FRAUNCES, SPACE_MONO, SYSTEM }
+
+enum class TextSize(val scale: Float) { SMALL(0.88f), NORMAL(1f), LARGE(1.18f) }
+
+/** Le fond de l'accueil : celui du téléphone, ou un paysage dessiné par Lisière. */
+enum class Background { PHONE, DUSK, LAGOON, NIGHT }
+
+@Serializable
+data class Folder(val id: String, val name: String, val apps: List<String> = emptyList())
+
+/** Tout ce que l'utilisateur a choisi. Les applis y sont désignées par leur identifiant. */
+@Serializable
+data class LauncherConfig(
+    /** Applis et dossiers de l'accueil, dans l'ordre ; `null` avant le premier lancement. */
+    val favorites: List<String>? = null,
+    val folders: List<Folder> = emptyList(),
+    val names: Map<String, String> = emptyMap(),
+    val hidden: Set<String> = emptySet(),
+    /** Les applis qui demandent confirmation avant de s'ouvrir. */
+    val paused: Set<String> = emptySet(),
+    val icons: IconStyle = IconStyle.COLOR,
+    val font: LauncherFont = LauncherFont.FIGTREE,
+    val textSize: TextSize = TextSize.NORMAL,
+    val background: Background = Background.PHONE,
+    val railOnLeft: Boolean = false,
+    val statusBarHidden: Boolean = false,
+) {
+    fun folder(id: String): Folder? = folders.firstOrNull { it.id == id }
+
+    fun folderOf(app: String): Folder? = folders.firstOrNull { app in it.apps }
+
+    fun toggleFavorite(id: String): LauncherConfig {
+        val current = favorites.orEmpty()
+        return copy(favorites = if (id in current) current - id else current + id)
+    }
+
+    /**
+     * Échange [id] avec son voisin [step] places plus loin parmi [shown], les favoris affichés : une appli
+     * masquée ou absente garde sa place sans bloquer les autres.
+     */
+    fun move(id: String, step: Int, shown: List<String>): LauncherConfig {
+        val neighbour = shown.getOrNull(shown.indexOf(id) + step)
+        if (id !in shown || neighbour == null) return this
+        return copy(
+            favorites = favorites.orEmpty().map {
+                when (it) {
+                    id -> neighbour
+                    neighbour -> id
+                    else -> it
+                }
+            },
+        )
+    }
+
+    /** Un nom vide rend à l'appli son nom d'origine. */
+    fun renameApp(id: String, name: String): LauncherConfig = copy(names = if (name.isBlank()) names - id else names + (id to name.trim()))
+
+    fun renameFolder(id: String, name: String): LauncherConfig = if (name.isBlank()) this else updateFolder(id) { it.copy(name = name.trim()) }
+
+    fun hide(id: String): LauncherConfig = copy(hidden = hidden + id)
+
+    fun show(id: String): LauncherConfig = copy(hidden = hidden - id)
+
+    fun togglePause(id: String): LauncherConfig = copy(paused = if (id in paused) paused - id else paused + id)
+
+    /** Le nouveau dossier prend la place de l'appli sur l'accueil, ou se met à la fin. */
+    fun createFolder(folderId: String, name: String, app: String): LauncherConfig {
+        val current = favorites.orEmpty()
+        val placed = if (app in current) current.map { if (it == app) folderId else it } else current + folderId
+        return takeOut(app).copy(favorites = placed).let { it.copy(folders = it.folders + Folder(folderId, name.trim(), listOf(app))) }
+    }
+
+    /** Une appli n'est que dans un dossier à la fois, et quitte les favoris en y entrant. */
+    fun putInFolder(folderId: String, app: String): LauncherConfig = takeOut(app)
+        .updateFolder(folderId) { it.copy(apps = it.apps + app) }
+        .copy(favorites = favorites.orEmpty() - app)
+
+    fun takeOut(app: String): LauncherConfig = copy(folders = folders.map { it.copy(apps = it.apps - app) })
+
+    /** Les applis du dossier ne sont pas perdues : elles restent dans l'alphabet. */
+    fun deleteFolder(id: String): LauncherConfig = copy(folders = folders.filter { it.id != id }, favorites = favorites.orEmpty() - id)
+
+    private fun updateFolder(id: String, change: (Folder) -> Folder) = copy(folders = folders.map { if (it.id == id) change(it) else it })
+}

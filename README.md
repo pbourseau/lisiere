@@ -1,0 +1,45 @@
+# Lisière
+
+Un launcher Android minimaliste, libre et sans publicité : une horloge, tes applis favorites et un
+alphabet à parcourir du pouce.
+
+## Ce qu'il fait
+
+- **Alphabet latéral** : glisse le long du bord, les applis de chaque lettre s'affichent en direct.
+- **Recherche** : balaie vers le haut. Dès deux lettres, l'appli se lance si elle est la seule possible.
+- **Favoris et dossiers** sur l'accueil, dans l'ordre de ton choix.
+- **Appui long sur une appli** : la renommer, la masquer, la ranger, ou demander confirmation avant
+  de l'ouvrir.
+- **Personnalisation** : icônes en couleur, discrètes ou absentes, police, taille du texte, fond,
+  côté de l'alphabet, barre d'état.
+- **Double tap** sur le fond pour éteindre l'écran (facultatif).
+
+Les réglages s'ouvrent par un appui long sur le fond, ou en touchant « Lisière » dans la liste.
+
+## Vie privée
+
+L'appli n'a pas l'accès à Internet. Le service d'accessibilité, facultatif, ne sert qu'à éteindre
+l'écran : il n'écoute aucun événement et ne lit pas ce qui est affiché.
+
+## À venir
+
+- Agenda, musique, notifications avec réponse directe, météo (elle demandera l'accès à Internet).
+- Widgets, packs d'icônes, temps d'écran, sauvegarde des réglages.
+
+## Compiler
+
+Il faut le SDK Android 37 et un JDK 17 ou 21. GraalVM ne convient pas : son `jlink` fait échouer la
+compilation.
+
+```sh
+./gradlew :app:testDebugUnitTest   # tests
+./gradlew :app:assembleRelease     # APK dans app/build/outputs/apk/release/
+adb install -r app/build/outputs/apk/release/app-release.apk
+```
+
+Fonctionne à partir d'Android 10.
+
+## Licence
+
+[GPL-3.0](LICENSE). Les polices Figtree, Fraunces et Space Mono sont sous
+[SIL Open Font License](licenses/).
