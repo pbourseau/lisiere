@@ -20,6 +20,7 @@
     <string name="pause_open">Ouvrir quand même</string>
 
     <string name="name">Nom affiché</string>
+    <string name="customize">Personnaliser</string>
     <string name="rename">Renommer</string>
     <string name="favorite_add">Ajouter aux favoris</string>
     <string name="favorite_remove">Retirer des favoris</string>
@@ -78,6 +79,12 @@
 
     <string name="weather_line">%1$d° et %2$s</string>
     <string name="departure">Départ</string>
+    <string name="departure_title">Où vas-tu ?</string>
+    <string name="departure_elsewhere">Ailleurs</string>
+    <string name="departure_text">Le bouton « Départ » propose les rendez-vous des quatre prochaines heures qui ont une adresse. Tu peux y ajouter ces deux lieux.</string>
+    <string name="place_home">Maison</string>
+    <string name="place_work">Travail</string>
+    <string name="address_hint">Adresse</string>
     <string name="quick_clock">Quelle appli pour l’horloge ?</string>
     <string name="quick_calendar">Quelle appli pour l’agenda ?</string>
     <string name="quick_weather">Quelle appli pour la météo ?</string>
@@ -153,7 +160,7 @@
     <string name="widget_cells">%1$d × %2$d</string>
 
     <string name="setting_backup">Sauvegarde</string>
-    <string name="backup_text">Favoris, dossiers, noms et réglages dans un fichier. Les widgets n’y sont pas : Android les lie au téléphone.</string>
+    <string name="backup_text">Favoris, dossiers, noms et réglages dans un fichier, avec les adresses de « Départ ». Les widgets n’y sont pas : Android les lie au téléphone.</string>
     <string name="backup_export">Enregistrer</string>
     <string name="backup_import">Restaurer</string>
     <string name="backup_exported">Sauvegarde enregistrée</string>

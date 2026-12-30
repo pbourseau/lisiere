@@ -8,12 +8,14 @@ alphabet à parcourir du pouce.
 - **Alphabet latéral** : glisse le long du bord, les applis de chaque lettre s'affichent en direct.
 - **Recherche** : balaie vers le haut. Dès deux lettres, l'appli se lance si elle est la seule possible.
 - **Favoris et dossiers** sur l'accueil, dans l'ordre de ton choix.
-- **Appui long sur une appli** : la renommer, la masquer, la ranger, ou demander confirmation avant
-  de l'ouvrir.
+- **Appui long sur une appli** : ses actions directes (« Nouveau message »…), puis de quoi la renommer,
+  la masquer, la ranger, ou demander confirmation avant de l'ouvrir.
 - **Messages** : le dernier reçu s'affiche sous l'appli, et tu peux y répondre sans l'ouvrir.
 - **Agenda, musique et météo** sous l'horloge, chacun activable séparément.
 - **Raccourcis** : touche l'heure, la date, la météo ou « Départ » pour ouvrir l'horloge, l'agenda, la
   météo ou la navigation ; appui long pour choisir une autre appli.
+- **Départ** propose l'itinéraire vers tes rendez-vous des quatre prochaines heures qui ont une adresse,
+  et vers la maison ou le travail si tu les as renseignés.
 - **Widgets** empilés sous l'horloge : glisse de côté pour passer de l'un à l'autre, appui long pour les
   modifier.
 - **Temps d'écran** du jour, appli par appli, et une limite au-delà de laquelle Lisière demande
@@ -35,6 +37,8 @@ Aucun compte, aucune statistique, aucun serveur à nous. Chaque accès est facul
 - **Notifications** : lues en mémoire pour montrer les messages et la musique, jamais enregistrées ni
   envoyées.
 - **Agenda** : lu sur le téléphone, pour les rendez-vous d'aujourd'hui et de demain.
+- **Adresses** : gardées sur le téléphone et dans tes sauvegardes, transmises seulement à ton appli de
+  navigation quand tu choisis d'y aller.
 - **Temps d'écran** : calculé sur le téléphone à partir du journal d'Android, jamais enregistré.
 - **Accessibilité** : ne sert qu'à éteindre l'écran. Le service n'écoute aucun événement et ne lit pas
   ce qui est affiché.

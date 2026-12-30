@@ -49,6 +49,9 @@ data class LauncherConfig(
     val calendars: Set<Long>? = null,
     /** Les applis choisies par l'utilisateur ; sinon, celles par défaut du téléphone. */
     val quickApps: Map<QuickApp, String> = emptyMap(),
+    /** Les adresses proposées par le bouton « Départ » ; vides si l'utilisateur n'en veut pas. */
+    val homeAddress: String = "",
+    val workAddress: String = "",
     /** Ces deux-là attendent aussi l'accès aux notifications, donné dans les réglages d'Android. */
     val messages: Boolean = true,
     val music: Boolean = true,

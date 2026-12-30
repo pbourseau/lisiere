@@ -19,8 +19,10 @@ import fr.lisiere.config.QuickApp
 import fr.lisiere.config.WeatherPlace
 import fr.lisiere.info.AgendaSource
 import fr.lisiere.info.AppUsage
+import fr.lisiere.info.Destination
 import fr.lisiere.info.ScreenTimeSource
 import fr.lisiere.info.WeatherSource
+import fr.lisiere.info.destinations
 import fr.lisiere.system.NotificationService
 import fr.lisiere.system.PendingWidget
 import kotlinx.coroutines.Dispatchers
@@ -37,6 +39,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.time.LocalDateTime
 import java.util.UUID
 
 sealed interface Page {
@@ -47,6 +50,13 @@ sealed interface Page {
     data object WidgetPicker : Page
 }
 
+/** Ce qu'on veut faire en ouvrant une appli. */
+sealed interface Goal {
+    data object Open : Goal
+    data class Shortcut(val id: String) : Goal
+    data class Directions(val address: String) : Goal
+}
+
 /** Le panneau ouvert en bas de l'écran. */
 sealed interface Sheet {
     data class AppMenu(val app: String) : Sheet
@@ -55,13 +65,14 @@ sealed interface Sheet {
     data class FolderContent(val folder: String) : Sheet
 
     /** [usage] est connu si le temps d'écran est autorisé ; [limit] n'est là que si elle est dépassée. */
-    data class Pause(val app: String, val usage: AppUsage?, val limit: Int?) : Sheet
+    data class Pause(val app: String, val goal: Goal, val usage: AppUsage?, val limit: Int?) : Sheet
     data class Limit(val app: String) : Sheet
     data object ScreenTime : Sheet
     data object Calendars : Sheet
 
-    /** [thenOpen] : on voulait ouvrir l'appli, pas seulement changer de choix. */
-    data class QuickChoice(val use: QuickApp, val thenOpen: Boolean) : Sheet
+    /** [goal] : ce qu'on fera de l'appli une fois choisie ; `null` si on veut seulement changer de choix. */
+    data class QuickChoice(val use: QuickApp, val goal: Goal?) : Sheet
+    data class Departure(val destinations: List<Destination>) : Sheet
     data class WidgetMenu(val widget: Int) : Sheet
     data class Messages(val app: String) : Sheet
 }
@@ -135,25 +146,35 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         if (page != Page.Settings) show(Page.Home)
     }
 
-    fun open(app: String) {
+    fun open(app: String, goal: Goal = Goal.Open) {
         val limit = config.value.limits[app]
         val paused = app in config.value.paused
-        if (!paused && limit == null) return launch(app)
+        if (!paused && limit == null) return launch(app, goal)
         viewModelScope.launch {
             refreshUsage().join()
             val used = catalog.value.app(app)?.let { _usage.value[it.entry.packageName] }
             val passed = limit?.takeIf { used != null && used.minutes >= it }
-            if (paused || passed != null) show(Sheet.Pause(app, used, passed)) else launch(app)
+            if (paused || passed != null) show(Sheet.Pause(app, goal, used, passed)) else launch(app, goal)
         }
     }
 
     /** L'appli choisie, sinon celle du téléphone, sinon la seule possible ; et s'il y a un doute, on demande. */
-    fun open(use: QuickApp) {
+    fun open(use: QuickApp, goal: Goal = Goal.Open) {
         val entries = repository.apps.value ?: return
         val app = config.value.quickApps[use]?.takeIf { catalog.value.app(it) != null }
             ?: repository.defaultFor(use, entries)
             ?: repository.candidatesFor(use, entries).singleOrNull()
-        if (app != null) open(app) else show(Sheet.QuickChoice(use, thenOpen = true))
+        if (app != null) open(app, goal) else show(Sheet.QuickChoice(use, goal))
+    }
+
+    /** Propose les rendez-vous proches qui ont une adresse et les lieux habituels ; sans rien à proposer, ouvre la navigation. */
+    fun depart() {
+        viewModelScope.launch {
+            val config = config.value
+            val events = if (config.agenda) agenda.events(config.calendars).first() else emptyList()
+            val destinations = destinations(events, LocalDateTime.now())
+            if (destinations.isEmpty() && config.homeAddress.isBlank() && config.workAddress.isBlank()) open(QuickApp.NAVIGATION) else show(Sheet.Departure(destinations))
+        }
     }
 
     fun refreshUsage() = viewModelScope.launch { _usage.value = screenTime.today() }
@@ -175,11 +196,18 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         return true
     }
 
-    fun launch(app: String) {
+    fun launch(app: String, goal: Goal = Goal.Open) {
         // Lisière figure dans sa propre liste : l'y toucher ouvre ses réglages.
         if (catalog.value.app(app)?.entry?.packageName == getApplication<Application>().packageName) return show(Page.Settings)
         closeSheet()
-        report(repository.launch(app))
+        report(
+            when (goal) {
+                Goal.Open -> repository.launch(app)
+                is Goal.Shortcut -> repository.launchShortcut(app, goal.id)
+                // Une appli qui ne prend pas d'adresse s'ouvre quand même.
+                is Goal.Directions -> repository.navigate(app, goal.address) || repository.launch(app)
+            },
+        )
     }
 
     fun showInfo(app: String) {

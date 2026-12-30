@@ -25,7 +25,7 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 
 /** Un rendez-vous, aux heures du téléphone. Pour une journée entière, [end] est le lendemain à minuit. */
-data class Event(val id: Long, val title: String, val begin: LocalDateTime, val end: LocalDateTime, val allDay: Boolean, val color: Int)
+data class Event(val id: Long, val title: String, val begin: LocalDateTime, val end: LocalDateTime, val allDay: Boolean, val color: Int, val location: String = "")
 
 /** Un calendrier du téléphone. [visible] est l'avis d'Android, que les applis d'agenda ne tiennent pas toutes à jour. */
 data class CalendarInfo(val id: Long, val name: String, val visible: Boolean)
@@ -83,7 +83,7 @@ class AgendaSource(private val context: Context) {
             ContentUris.appendId(it, from)
             ContentUris.appendId(it, to)
         }.build()
-        val columns = arrayOf(Instances.EVENT_ID, Instances.TITLE, Instances.BEGIN, Instances.END, Instances.ALL_DAY, Instances.DISPLAY_COLOR)
+        val columns = arrayOf(Instances.EVENT_ID, Instances.TITLE, Instances.BEGIN, Instances.END, Instances.ALL_DAY, Instances.DISPLAY_COLOR, Instances.EVENT_LOCATION)
         val chosen = if (calendars == null) "${Instances.VISIBLE} = 1" else "${Instances.CALENDAR_ID} IN (${calendars.joinToString()})"
         val selection = "$chosen AND ${Instances.SELF_ATTENDEE_STATUS} != ${Attendees.ATTENDEE_STATUS_DECLINED}"
         return context.contentResolver.query(uri, columns, selection, null, null)?.use { row ->
@@ -91,7 +91,7 @@ class AgendaSource(private val context: Context) {
                 while (row.moveToNext()) {
                     val allDay = row.getInt(4) == 1
                     fun time(column: Int) = LocalDateTime.ofInstant(Instant.ofEpochMilli(row.getLong(column)), if (allDay) ZoneOffset.UTC else zone)
-                    add(Event(row.getLong(0), row.getString(1).orEmpty(), time(2), time(3), allDay, row.getInt(5)))
+                    add(Event(row.getLong(0), row.getString(1).orEmpty(), time(2), time(3), allDay, row.getInt(5), row.getString(6).orEmpty()))
                 }
             }
         }.orEmpty()

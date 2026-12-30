@@ -1,5 +1,6 @@
 package fr.lisiere.ui
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -8,9 +9,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -34,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -45,10 +49,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import fr.lisiere.Goal
 import fr.lisiere.LauncherViewModel
 import fr.lisiere.Page
 import fr.lisiere.R
 import fr.lisiere.Sheet
+import fr.lisiere.apps.AppShortcut
 import fr.lisiere.apps.Catalog
 import fr.lisiere.apps.ShownApp
 import fr.lisiere.config.Folder
@@ -56,6 +62,7 @@ import fr.lisiere.config.LauncherConfig
 import fr.lisiere.config.QuickApp
 import fr.lisiere.config.WidgetHeight
 import fr.lisiere.info.CalendarInfo
+import fr.lisiere.info.Destination
 import fr.lisiere.info.LocalMessages
 import fr.lisiere.system.LocalWidgets
 import fr.lisiere.system.NotificationService
@@ -87,6 +94,7 @@ fun SheetContent(sheet: Sheet, viewModel: LauncherViewModel, catalog: Catalog, c
                 is Sheet.Limit -> catalog.app(sheet.app)?.let { LimitSheet(it, viewModel, config) }
                 Sheet.Calendars -> CalendarChoice(viewModel, config)
                 is Sheet.QuickChoice -> QuickChoice(sheet, viewModel, catalog)
+                is Sheet.Departure -> Departure(sheet.destinations, viewModel, config)
                 Sheet.ScreenTime -> ScreenTimeSheet(viewModel, catalog)
                 is Sheet.WidgetMenu -> WidgetMenu(sheet.widget, viewModel, config)
             }
@@ -100,7 +108,22 @@ private fun AppMenu(app: ShownApp, viewModel: LauncherViewModel, catalog: Catalo
         viewModel.update(change)
         viewModel.closeSheet()
     }
+    // `null` le temps de les lire.
+    val shortcuts by produceState<List<AppShortcut>?>(null, app.id) { value = viewModel.repository.shortcuts(app.id) }
+    var customize by remember(app.id) { mutableStateOf(false) }
     Title(nameOf(app))
+    val actions = shortcuts ?: return
+    if (actions.isNotEmpty() && !customize) {
+        actions.forEach { shortcut ->
+            ChoiceRow(shortcut.label, onClick = { viewModel.open(app.id, Goal.Shortcut(shortcut.id)) }) {
+                // Sans icône, le nom reste aligné sur les autres.
+                Box(Modifier.size(38.dp)) { shortcut.icon?.let { Image(it, null, Modifier.fillMaxSize()) } }
+            }
+        }
+        SheetButton(stringResource(R.string.customize)) { customize = true }
+        AppManagement(app, viewModel)
+        return
+    }
     NameField(app.name, stringResource(R.string.rename)) { name -> apply { it.renameApp(app.id, name) } }
     val favorite = app.id in config.favorites.orEmpty()
     if (favorite) MoveButtons(app.id, viewModel, catalog)
@@ -117,6 +140,11 @@ private fun AppMenu(app: ShownApp, viewModel: LauncherViewModel, catalog: Catalo
         SheetButton(if (limit == null) stringResource(R.string.limit_set) else stringResource(R.string.limit_change, durationOf(limit))) { viewModel.show(Sheet.Limit(app.id)) }
     }
     SheetButton(stringResource(R.string.hide)) { apply { it.hide(app.id) } }
+    AppManagement(app, viewModel)
+}
+
+@Composable
+private fun AppManagement(app: ShownApp, viewModel: LauncherViewModel) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         SheetButton(stringResource(R.string.app_info), Modifier.weight(1f)) { viewModel.showInfo(app.id) }
         SheetButton(stringResource(R.string.uninstall), Modifier.weight(1f)) { viewModel.uninstall(app.id) }
@@ -190,7 +218,7 @@ private fun Pause(app: ShownApp, sheet: Sheet.Pause, viewModel: LauncherViewMode
     val passed = sheet.limit?.let { stringResource(R.string.pause_limit, durationOf(it)) }
     Text(listOfNotNull(used, passed ?: stringResource(R.string.pause_text)).joinToString(" "), Modifier.padding(bottom = 6.dp), fontSize = 15.sp, lineHeight = 21.sp)
     SheetButton(stringResource(R.string.pause_leave), strong = true) { viewModel.show(Page.Home) }
-    SheetButton(if (left > 0) stringResource(R.string.pause_wait, left) else stringResource(R.string.pause_open), enabled = left == 0) { viewModel.launch(app.id) }
+    SheetButton(if (left > 0) stringResource(R.string.pause_wait, left) else stringResource(R.string.pause_open), enabled = left == 0) { viewModel.launch(app.id, sheet.goal) }
 }
 
 @Composable
@@ -237,20 +265,45 @@ private fun QuickChoice(sheet: Sheet.QuickChoice, viewModel: LauncherViewModel, 
     )
     Text(stringResource(R.string.quick_text), fontSize = 15.sp, lineHeight = 21.sp)
     (if (all) catalog.apps else suited).forEach { app ->
-        Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable {
+        ChoiceRow(
+            nameOf(app),
+            onClick = {
                 viewModel.update { it.copy(quickApps = it.quickApps + (sheet.use to app.id)) }
                 viewModel.closeSheet()
-                if (sheet.thenOpen) viewModel.open(app.id)
-            }.heightIn(min = 54.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            AppIcon(app, mono = false, viewModel.repository)
-            Text(nameOf(app), fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
+                sheet.goal?.let { viewModel.open(app.id, it) }
+            },
+        ) { AppIcon(app, mono = false, viewModel.repository) }
     }
     if (!all) SheetButton(stringResource(R.string.quick_other)) { all = true }
+}
+
+@Composable
+private fun Departure(destinations: List<Destination>, viewModel: LauncherViewModel, config: LauncherConfig) {
+    val context = LocalContext.current
+    fun go(address: String) = viewModel.open(QuickApp.NAVIGATION, Goal.Directions(address))
+    Title(stringResource(R.string.departure_title))
+    destinations.forEach { (event, address) ->
+        ChoiceRow(event.title.ifBlank { stringResource(R.string.event_untitled) }, "${hour(context, event.begin)}, $address", { go(address) })
+    }
+    listOf(R.string.place_home to config.homeAddress, R.string.place_work to config.workAddress).forEach { (name, address) ->
+        if (address.isNotBlank()) ChoiceRow(stringResource(name), address, { go(address) })
+    }
+    SheetButton(stringResource(R.string.departure_elsewhere)) { viewModel.open(QuickApp.NAVIGATION) }
+}
+
+@Composable
+private fun ChoiceRow(name: String, detail: String? = null, onClick: () -> Unit, mark: @Composable () -> Unit = {}) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(role = Role.Button, onClick = onClick).heightIn(min = 54.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        mark()
+        Column {
+            Text(name, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (detail != null) Text(detail, fontSize = 14.sp, lineHeight = 19.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+    }
 }
 
 @Composable

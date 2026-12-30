@@ -19,6 +19,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -61,6 +62,12 @@ fun HomeInfoSettings(viewModel: LauncherViewModel, config: LauncherConfig) {
     if (config.weather == WeatherPlace.CITY) CityChoice(viewModel, config.city)
     if (config.weather != WeatherPlace.NONE) Text(stringResource(R.string.weather_credit), fontSize = 14.sp, lineHeight = 19.sp)
 
+    Section(R.string.departure) {
+        Text(stringResource(R.string.departure_text), fontSize = 14.sp, lineHeight = 19.sp)
+        AddressField(R.string.place_home, config.homeAddress) { address -> viewModel.update { it.copy(homeAddress = address) } }
+        AddressField(R.string.place_work, config.workAddress) { address -> viewModel.update { it.copy(workAddress = address) } }
+    }
+
     Section(R.string.setting_home) {
         Toggle(stringResource(R.string.show_agenda), config.agenda) { on -> if (on) askAgenda.ask() else viewModel.update { it.copy(agenda = false) } }
         if (askAgenda.denied) Denied()
@@ -74,6 +81,27 @@ fun HomeInfoSettings(viewModel: LauncherViewModel, config: LauncherConfig) {
             Text(stringResource(R.string.notification_access), fontSize = 15.sp, lineHeight = 21.sp)
             PillButton(stringResource(R.string.notification_access_open), SettingsButton, Color.White) { openNotificationAccess(context) }
         }
+    }
+}
+
+/** Enregistre au fil de la saisie : rien à valider. */
+@Composable
+private fun AddressField(name: Int, saved: String, onChange: (String) -> Unit) {
+    val focus = LocalFocusManager.current
+    var address by remember { mutableStateOf(saved) }
+    // Une sauvegarde restaurée remplace le texte affiché.
+    LaunchedEffect(saved) { if (saved != address.trim()) address = saved }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(stringResource(name), fontSize = 17.sp)
+        InputBox(
+            address,
+            {
+                address = it
+                onChange(it.trim())
+            },
+            stringResource(R.string.address_hint),
+            ImeAction.Done,
+        ) { focus.clearFocus() }
     }
 }
 

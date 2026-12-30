@@ -93,6 +93,39 @@ class AppRepository(private val context: Context, scope: CoroutineScope) {
     /** Lance l'appli ; `false` si le système refuse (appli supprimée entre-temps, profil en pause…). */
     fun launch(id: String): Boolean = withInfo(id) { launcherApps.startMainActivity(it.componentName, it.user, null, null) }
 
+    /** Les actions que l'appli propose, les siennes d'abord puis celles du moment ; vide si Lisière n'est pas l'écran d'accueil. */
+    suspend fun shortcuts(id: String): List<AppShortcut> = withContext(Dispatchers.IO) {
+        val info = infos[id] ?: return@withContext emptyList()
+        val query = LauncherApps.ShortcutQuery()
+            .setActivity(info.componentName)
+            .setQueryFlags(LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC or LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST)
+        // Refusé aussi quand le profil professionnel est en pause.
+        val found = runCatching { if (launcherApps.hasShortcutHostPermission()) launcherApps.getShortcuts(query, info.user) else null }.getOrNull().orEmpty()
+        found.filter { it.isEnabled }.sortedWith(compareBy({ !it.isDeclaredInManifest }, { it.rank })).take(MAX_SHORTCUTS).map { shortcut ->
+            val icon = runCatching { launcherApps.getShortcutIconDrawable(shortcut, 0) }.getOrNull()
+            AppShortcut(shortcut.id, (shortcut.shortLabel ?: shortcut.longLabel ?: "").toString(), icon?.toBitmap(ICON_SIZE, ICON_SIZE)?.asImageBitmap())
+        }
+    }
+
+    fun launchShortcut(id: String, shortcut: String): Boolean = withInfo(id) { launcherApps.startShortcut(it.componentName.packageName, shortcut, null, null, it.user) }
+
+    /** Ouvre l'itinéraire vers [address] ; `false` si l'appli ne sait pas le faire. */
+    fun navigate(id: String, address: String): Boolean = withInfo(id) {
+        // Un lien ne s'adresse qu'aux applis du profil personnel.
+        check(it.user == Process.myUserHandle())
+        val packageName = it.componentName.packageName
+        context.startActivity(Intent(Intent.ACTION_VIEW, directionsTo(address, packageName)).setPackage(packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
+    private fun directionsTo(address: String, packageName: String): Uri {
+        val place = Uri.encode(address)
+        return when (packageName) {
+            "com.google.android.apps.maps" -> "https://www.google.com/maps/dir/?api=1&destination=$place"
+            "com.waze" -> "https://waze.com/ul?q=$place&navigate=yes"
+            else -> "geo:0,0?q=$place"
+        }.toUri()
+    }
+
     fun showInfo(id: String): Boolean = withInfo(id) { launcherApps.startAppDetailsActivity(it.componentName, it.user, null, null) }
 
     fun uninstall(id: String): Boolean = withInfo(id) {
@@ -185,5 +218,6 @@ class AppRepository(private val context: Context, scope: CoroutineScope) {
 
     private companion object {
         const val ICON_SIZE = 144
+        const val MAX_SHORTCUTS = 4
     }
 }

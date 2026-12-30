@@ -138,16 +138,16 @@ private fun Clock(viewModel: LauncherViewModel, now: Long, weather: Weather?) {
 
 /** Un toucher ouvre l'appli, un appui long permet d'en choisir une autre. */
 private fun Modifier.opens(use: QuickApp, viewModel: LauncherViewModel): Modifier =
-    clip(RoundedCornerShape(12.dp)).combinedClickable(onClick = { viewModel.open(use) }, onLongClick = { viewModel.show(Sheet.QuickChoice(use, thenOpen = false)) })
+    clip(RoundedCornerShape(12.dp)).combinedClickable(onClick = { viewModel.open(use) }, onLongClick = { viewModel.show(Sheet.QuickChoice(use, goal = null)) })
 
-/** Ouvre l'appli de navigation. */
+/** Propose où aller, ou ouvre l'appli de navigation. */
 @Composable
 fun DepartureButton(viewModel: LauncherViewModel, modifier: Modifier = Modifier) {
     Column(
         modifier.clip(RoundedCornerShape(16.dp)).combinedClickable(
             role = Role.Button,
-            onClick = { viewModel.open(QuickApp.NAVIGATION) },
-            onLongClick = { viewModel.show(Sheet.QuickChoice(QuickApp.NAVIGATION, thenOpen = false)) },
+            onClick = viewModel::depart,
+            onLongClick = { viewModel.show(Sheet.QuickChoice(QuickApp.NAVIGATION, goal = null)) },
         ).padding(4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(3.dp),
@@ -205,7 +205,7 @@ private fun EventCard(event: Event, now: LocalDateTime) {
     }
 }
 
-private fun hour(context: Context, time: LocalDateTime): String = DateFormat.getTimeFormat(context).format(Date.from(time.atZone(ZoneId.systemDefault()).toInstant()))
+fun hour(context: Context, time: LocalDateTime): String = DateFormat.getTimeFormat(context).format(Date.from(time.atZone(ZoneId.systemDefault()).toInstant()))
 
 private fun open(context: Context, event: Event) {
     val zone = if (event.allDay) ZoneId.of("UTC") else ZoneId.systemDefault()
