@@ -65,4 +65,10 @@ class LauncherConfigTest {
         assertNull(IconPack.componentOf(":CALENDAR"))
         assertNull(IconPack.componentOf(null))
     }
+
+    @Test
+    fun `réordonner les favoris laisse en place ceux qu'on ne voit pas`() {
+        val config = LauncherConfig(favorites = listOf("a", "masquée", "b", "c"))
+        assertEquals(listOf("c", "masquée", "a", "b"), config.arrange(listOf("c", "a", "b")).favorites)
+    }
 }

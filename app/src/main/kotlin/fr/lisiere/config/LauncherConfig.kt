@@ -16,6 +16,9 @@ enum class WidgetHeight(val dp: Int) { SMALL(110), MEDIUM(180), LARGE(280) }
 /** Les applis qu'on ouvre depuis l'horloge, la date, la météo et le bouton « Départ ». */
 enum class QuickApp { CLOCK, CALENDAR, WEATHER, NAVIGATION }
 
+/** Le sens d'un balayage de côté. */
+enum class Side { LEFT, RIGHT }
+
 /** Où prendre la météo. */
 enum class WeatherPlace { NONE, CITY, POSITION }
 
@@ -44,9 +47,18 @@ data class LauncherConfig(
     val statusBarHidden: Boolean = false,
     val weather: WeatherPlace = WeatherPlace.NONE,
     val city: City? = null,
+    /** Le minimum, le maximum et la pluie qui vient, sous la date. */
+    val forecast: Boolean = true,
     val agenda: Boolean = false,
     /** Les calendriers à montrer ; `null` pour ceux qu'Android déclare visibles. Propres à ce téléphone. */
     val calendars: Set<Long>? = null,
+    /** Balayer vers le bas déplie les notifications ; de côté, ouvre l'appli choisie. */
+    val swipeDown: Boolean = true,
+    val swipeLeft: String? = null,
+    val swipeRight: String? = null,
+    /** La recherche ouvre l'appli dès qu'il n'en reste qu'une. */
+    val openOnlyMatch: Boolean = true,
+    val searchContacts: Boolean = false,
     /** Les applis choisies par l'utilisateur ; sinon, celles par défaut du téléphone. */
     val quickApps: Map<QuickApp, String> = emptyMap(),
     /** Les adresses proposées par le bouton « Départ » ; vides si l'utilisateur n'en veut pas. */
@@ -64,6 +76,10 @@ data class LauncherConfig(
     val widgets: List<Int> = emptyList(),
     val widgetHeight: WidgetHeight = WidgetHeight.MEDIUM,
 ) {
+    fun swipe(side: Side): String? = if (side == Side.LEFT) swipeLeft else swipeRight
+
+    fun withSwipe(side: Side, app: String?): LauncherConfig = if (side == Side.LEFT) copy(swipeLeft = app) else copy(swipeRight = app)
+
     fun folder(id: String): Folder? = folders.firstOrNull { it.id == id }
 
     fun folderOf(app: String): Folder? = folders.firstOrNull { app in it.apps }
@@ -89,6 +105,12 @@ data class LauncherConfig(
                 }
             },
         )
+    }
+
+    /** Donne aux favoris affichés l'ordre de [shown] ; les autres gardent leur place. */
+    fun arrange(shown: List<String>): LauncherConfig {
+        val next = shown.iterator()
+        return copy(favorites = favorites.orEmpty().map { if (it in shown) next.next() else it })
     }
 
     /** Un nom vide rend à l'appli son nom d'origine. */

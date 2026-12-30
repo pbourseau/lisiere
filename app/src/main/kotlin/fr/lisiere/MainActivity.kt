@@ -20,6 +20,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        viewModel.repository.onLanguage(resources.configuration.locales)
         widgets = Widgets(this, viewModel.pendingWidget, shown = { viewModel.config.value.widgets }) { id ->
             viewModel.update { it.copy(widgets = it.widgets + id) }
             viewModel.show(Page.Home)

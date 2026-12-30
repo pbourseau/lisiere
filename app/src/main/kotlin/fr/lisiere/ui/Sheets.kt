@@ -64,6 +64,7 @@ import fr.lisiere.apps.ShownApp
 import fr.lisiere.config.Folder
 import fr.lisiere.config.LauncherConfig
 import fr.lisiere.config.QuickApp
+import fr.lisiere.config.Side
 import fr.lisiere.config.WidgetHeight
 import fr.lisiere.info.CalendarInfo
 import fr.lisiere.info.Destination
@@ -98,6 +99,7 @@ fun SheetContent(sheet: Sheet, viewModel: LauncherViewModel, catalog: Catalog, c
                 is Sheet.Limit -> catalog.app(sheet.app)?.let { LimitSheet(it, viewModel, config) }
                 Sheet.Calendars -> CalendarChoice(viewModel, config)
                 is Sheet.QuickChoice -> QuickChoice(sheet, viewModel, catalog)
+                is Sheet.SwipeChoice -> SwipeChoice(sheet.side, viewModel, catalog, config)
                 is Sheet.Departure -> Departure(sheet.destinations, viewModel, config)
                 Sheet.ScreenTime -> ScreenTimeSheet(viewModel, catalog)
                 is Sheet.WidgetMenu -> WidgetMenu(sheet.widget, viewModel, config)
@@ -278,6 +280,22 @@ private fun QuickChoice(sheet: Sheet.QuickChoice, viewModel: LauncherViewModel, 
 }
 
 @Composable
+private fun SwipeChoice(side: Side, viewModel: LauncherViewModel, catalog: Catalog, config: LauncherConfig) {
+    fun choose(app: String?) {
+        viewModel.update { it.withSwipe(side, app) }
+        viewModel.closeSheet()
+    }
+    Title(stringResource(if (side == Side.LEFT) R.string.swipe_left else R.string.swipe_right))
+    SheetCard {
+        SheetRow(stringResource(R.string.swipe_nothing), { choose(null) }, selected = config.swipe(side) == null) { if (config.swipe(side) == null) Check() }
+        catalog.apps.forEach { app ->
+            val on = config.swipe(side) == app.id
+            SheetRow(nameOf(app), { choose(app.id) }, selected = on, mark = { AppIcon(app, mono = false, viewModel.repository) }) { if (on) Check() }
+        }
+    }
+}
+
+@Composable
 private fun Departure(destinations: List<Destination>, viewModel: LauncherViewModel, config: LauncherConfig) {
     val context = LocalContext.current
     fun go(address: String) = viewModel.open(QuickApp.NAVIGATION, Goal.Directions(address))
@@ -322,19 +340,20 @@ private fun WidgetMenu(id: Int, viewModel: LauncherViewModel, config: LauncherCo
             SheetButton(stringResource(R.string.widget_after), Modifier.weight(1f), enabled = index in 0 until config.widgets.lastIndex) { move(1) }
         }
     }
-    Text(stringResource(R.string.widget_height), fontSize = 14.sp)
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf(WidgetHeight.SMALL to R.string.height_small, WidgetHeight.MEDIUM to R.string.height_medium, WidgetHeight.LARGE to R.string.height_large).forEach { (height, name) ->
-            SheetButton(stringResource(name), Modifier.weight(1f), strong = config.widgetHeight == height) { viewModel.update { it.copy(widgetHeight = height) } }
+    SheetCard {
+        Choice(
+            R.string.widget_height,
+            listOf(WidgetHeight.SMALL to R.string.height_small, WidgetHeight.MEDIUM to R.string.height_medium, WidgetHeight.LARGE to R.string.height_large).named(),
+            config.widgetHeight,
+        ) { height -> viewModel.update { it.copy(widgetHeight = height) } }
+        if (widgets.configurable(id)) {
+            SheetRow(stringResource(R.string.widget_configure), {
+                viewModel.closeSheet()
+                widgets.configure(id)
+            }) { Chevron() }
         }
+        SheetRow(stringResource(R.string.widget_add), { viewModel.show(Page.WidgetPicker) }) { Chevron() }
     }
-    if (widgets.configurable(id)) {
-        SheetButton(stringResource(R.string.widget_configure)) {
-            viewModel.closeSheet()
-            widgets.configure(id)
-        }
-    }
-    SheetButton(stringResource(R.string.widget_add)) { viewModel.show(Page.WidgetPicker) }
     SheetButton(stringResource(R.string.widget_remove)) {
         viewModel.closeSheet()
         viewModel.update { it.copy(widgets = it.widgets - id) }

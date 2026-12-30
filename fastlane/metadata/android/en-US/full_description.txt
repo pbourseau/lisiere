@@ -1,0 +1,15 @@
+Lisière is a minimalist home screen: a clock, your favorite apps, and an alphabet you run your thumb along to reach all the others. Free, without ads, accounts or statistics.
+
+* Side alphabet: slide along the edge, apps show up live
+* Search: apps, contacts, sums, and the web if you ask for it
+* Favorites and folders, reordered by dragging
+* App shortcuts, renaming, hiding
+* Messages under the app that received them, with replies
+* Events, music, weather and today's forecast under the clock
+* "Go" button: directions to your next event, home or work
+* Stacked widgets
+* Screen time, daily limits and a pause before distracting apps
+* Icon packs, fonts, backgrounds, text size
+* Settings saved to a file
+
+Every permission is optional and used only on the phone. Lisière connects to a single service, Open-Meteo, and only if you turn on the weather.

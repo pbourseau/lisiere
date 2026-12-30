@@ -85,7 +85,19 @@ fun WeatherSettings(viewModel: LauncherViewModel, config: LauncherConfig) {
     }
     if (askPosition.denied) Denied()
     if (config.weather == WeatherPlace.CITY) CityChoice(viewModel, config.city)
+    if (config.weather != WeatherPlace.NONE) SheetCard { Toggle(stringResource(R.string.forecast_show), config.forecast) { on -> viewModel.update { it.copy(forecast = on) } } }
     Hint(stringResource(R.string.weather_credit))
+}
+
+@Composable
+fun SearchSettings(viewModel: LauncherViewModel, config: LauncherConfig) {
+    val askContacts = permissionAsker(Manifest.permission.READ_CONTACTS) { viewModel.update { it.copy(searchContacts = true) } }
+    SheetCard {
+        Toggle(stringResource(R.string.search_only_match), config.openOnlyMatch) { on -> viewModel.update { it.copy(openOnlyMatch = on) } }
+        Toggle(stringResource(R.string.search_contacts), config.searchContacts) { on -> if (on) askContacts.ask() else viewModel.update { it.copy(searchContacts = false) } }
+    }
+    if (askContacts.denied) Denied()
+    Hint(stringResource(R.string.search_hint))
 }
 
 @Composable

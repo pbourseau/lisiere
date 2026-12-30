@@ -1,0 +1,7 @@
+- Menu des applis et réglages entièrement refaits
+- Favoris à réordonner en les glissant
+- Balayer vers le bas pour les notifications, de côté pour l'appli de ton choix
+- Recherche dans les contacts, calculs et web
+- Prévisions du jour et pluie dans l'heure
+- Appli disponible en anglais
+- Corrections : saisie des adresses, noms des applis après un changement de langue

@@ -2,12 +2,16 @@ package fr.lisiere
 
 import android.Manifest
 import android.app.Application
+import android.app.SearchManager
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.widget.Toast
 import androidx.annotation.StringRes
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.net.toUri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import fr.lisiere.apps.AppRepository
@@ -16,15 +20,19 @@ import fr.lisiere.config.ConfigStore
 import fr.lisiere.config.IconStyle
 import fr.lisiere.config.LauncherConfig
 import fr.lisiere.config.QuickApp
+import fr.lisiere.config.Side
 import fr.lisiere.config.WeatherPlace
 import fr.lisiere.info.AgendaSource
 import fr.lisiere.info.AppUsage
+import fr.lisiere.info.Contact
+import fr.lisiere.info.ContactSource
 import fr.lisiere.info.Destination
 import fr.lisiere.info.ScreenTimeSource
 import fr.lisiere.info.WeatherSource
 import fr.lisiere.info.destinations
 import fr.lisiere.system.NotificationService
 import fr.lisiere.system.PendingWidget
+import fr.lisiere.system.openNotificationShade
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -52,7 +60,7 @@ sealed interface Page {
 }
 
 /** Les sujets du sommaire des réglages. */
-enum class SettingsTopic { LOOK, HOME, WEATHER, DEPARTURE, SCREEN_TIME, GESTURES, HIDDEN, BACKUP }
+enum class SettingsTopic { LOOK, HOME, WEATHER, DEPARTURE, SCREEN_TIME, SEARCH, GESTURES, HIDDEN, BACKUP }
 
 /** Ce qu'on veut faire en ouvrant une appli. */
 sealed interface Goal {
@@ -76,6 +84,7 @@ sealed interface Sheet {
 
     /** [goal] : ce qu'on fera de l'appli une fois choisie ; `null` si on veut seulement changer de choix. */
     data class QuickChoice(val use: QuickApp, val goal: Goal?) : Sheet
+    data class SwipeChoice(val side: Side) : Sheet
     data class Departure(val destinations: List<Destination>) : Sheet
     data class WidgetMenu(val widget: Int) : Sheet
     data class Messages(val app: String) : Sheet
@@ -88,6 +97,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     val agenda = AgendaSource(application)
     val weather = WeatherSource(application)
     val screenTime = ScreenTimeSource(application)
+    val contacts = ContactSource(application)
     val pendingWidget = PendingWidget()
 
     private val _usage = MutableStateFlow<Map<String, AppUsage>>(emptyMap())
@@ -196,6 +206,24 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    /** Balayer l'accueil de côté ouvre l'appli choisie, s'il y en a une. */
+    fun swipe(side: Side) {
+        config.value.swipe(side)?.takeIf { catalog.value.app(it) != null }?.let { open(it) }
+    }
+
+    fun openNotifications() = report(openNotificationShade(getApplication()), R.string.notifications_failed)
+
+    fun open(contact: Contact) = report(contacts.open(contact))
+
+    /** Rien ne part avant ce toucher : la recherche est confiée à l'appli que le téléphone a pour cela. */
+    fun searchWeb(text: String) {
+        fun start(intent: Intent) = runCatching { getApplication<Application>().startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
+        report(
+            start(Intent(Intent.ACTION_WEB_SEARCH).putExtra(SearchManager.QUERY, text)) ||
+                start(Intent(Intent.ACTION_VIEW, "https://duckduckgo.com/?q=${Uri.encode(text)}".toUri())),
+        )
+    }
+
     fun refreshUsage() = viewModelScope.launch { _usage.value = screenTime.today() }
 
     fun export(): String = ConfigStore.export(config.value)
@@ -209,6 +237,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         update {
             saved.copy(
                 agenda = saved.agenda && allowed(Manifest.permission.READ_CALENDAR),
+                searchContacts = saved.searchContacts && allowed(Manifest.permission.READ_CONTACTS),
                 weather = saved.weather.takeUnless { it == WeatherPlace.POSITION && !allowed(Manifest.permission.ACCESS_COARSE_LOCATION) } ?: WeatherPlace.NONE,
             )
         }

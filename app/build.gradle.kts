@@ -23,7 +23,7 @@ android {
         applicationId = "fr.lisiere"
         minSdk = 29
         targetSdk = 37
-        versionCode = 8
+        versionCode = 9
         versionName = "0.6.0"
     }
 
@@ -45,6 +45,15 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.findByName("publication") ?: signingConfigs.getByName("debug")
         }
+    }
+    androidResources {
+        // Android 13 et suivants proposent alors la langue de l'appli dans ses infos.
+        generateLocaleConfig = true
+    }
+    dependenciesInfo {
+        // Un bloc chiffré pour Google, que F-Droid refuse.
+        includeInApk = false
+        includeInBundle = false
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

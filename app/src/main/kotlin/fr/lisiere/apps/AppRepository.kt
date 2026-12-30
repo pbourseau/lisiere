@@ -14,6 +14,7 @@ import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
+import android.os.LocaleList
 import android.os.Looper
 import android.os.Process
 import android.os.UserHandle
@@ -45,6 +46,7 @@ class AppRepository(private val context: Context, scope: CoroutineScope) {
     @Volatile
     private var infos: Map<String, LauncherActivityInfo> = emptyMap()
     private val icons = LruCache<String, ImageBitmap>(300)
+    private var language = context.resources.configuration.locales
     private val reloads = Channel<Unit>(Channel.CONFLATED)
 
     private val _apps = MutableStateFlow<List<AppEntry>?>(null)
@@ -69,6 +71,13 @@ class AppRepository(private val context: Context, scope: CoroutineScope) {
     }
 
     fun close() = launcherApps.unregisterCallback(callback)
+
+    /** Les noms des applis suivent la langue, dont Android ne prévient pas autrement. */
+    fun onLanguage(locales: LocaleList) {
+        if (locales == language) return
+        language = locales
+        reload()
+    }
 
     private fun reload() {
         reloads.trySend(Unit)

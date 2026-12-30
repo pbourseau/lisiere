@@ -1,72 +1,74 @@
 # Lisière
 
-Un launcher Android minimaliste, libre et sans publicité : une horloge, tes applis favorites et un
-alphabet à parcourir du pouce.
+[Français](README.fr.md)
 
-## Ce qu'il fait
+A minimalist, free and ad-free Android launcher: a clock, your favorite apps and an alphabet to run your
+thumb along. The name is French for the edge of a forest.
 
-- **Alphabet latéral** : glisse le long du bord, les applis de chaque lettre s'affichent en direct.
-- **Recherche** : balaie vers le haut. Dès deux lettres, l'appli se lance si elle est la seule possible.
-- **Favoris et dossiers** sur l'accueil, dans l'ordre de ton choix.
-- **Appui long sur une appli** : ses actions directes (« Nouveau message »…), puis de quoi la renommer,
-  la masquer, la ranger, ou demander confirmation avant de l'ouvrir.
-- **Messages** : le dernier reçu s'affiche sous l'appli, et tu peux y répondre sans l'ouvrir.
-- **Agenda, musique et météo** sous l'horloge, chacun activable séparément.
-- **Raccourcis** : touche l'heure, la date, la météo ou « Départ » pour ouvrir l'horloge, l'agenda, la
-  météo ou la navigation ; appui long pour choisir une autre appli.
-- **Départ** propose l'itinéraire vers tes rendez-vous des quatre prochaines heures qui ont une adresse,
-  et vers la maison ou le travail si tu les as renseignés.
-- **Widgets** empilés sous l'horloge : glisse de côté pour passer de l'un à l'autre, appui long pour les
-  modifier.
-- **Temps d'écran** du jour, appli par appli, et une limite au-delà de laquelle Lisière demande
-  confirmation. Elle ne joue que pour les applis ouvertes depuis l'accueil.
-- **Sauvegarde** des réglages dans un fichier, widgets exceptés.
-- **Personnalisation** : icônes en couleur, discrètes ou absentes, packs d'icônes, police, taille du texte, fond,
-  côté de l'alphabet, barre d'état.
-- **Double tap** sur le fond pour éteindre l'écran (facultatif).
+<p>
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" width="24%" alt="Home">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" width="24%" alt="Alphabet">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" width="24%" alt="App menu">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.png" width="24%" alt="Appearance">
+</p>
 
-Les réglages s'ouvrent par un appui long sur le fond, ou en touchant « Lisière » dans la liste.
+## Install
 
-## Vie privée
+Download the APK from the [latest release](https://github.com/pbourseau/lisiere/releases/latest). For updates,
+[Obtainium](https://obtainium.imranr.dev/) can follow this repository. Requires Android 10.
 
-Aucun compte, aucune statistique, aucun serveur à nous. Chaque accès est facultatif :
+## What it does
 
-- **Internet** : seulement pour la météo, désactivée au départ. L'appli contacte
-  [Open-Meteo](https://open-meteo.com/) avec les coordonnées de la ville choisie, ou ta position
-  approximative, arrondies au kilomètre.
-- **Notifications** : lues en mémoire pour montrer les messages et la musique, jamais enregistrées ni
-  envoyées.
-- **Agenda** : lu sur le téléphone, pour les rendez-vous d'aujourd'hui et de demain.
-- **Adresses** : gardées sur le téléphone et dans tes sauvegardes, transmises seulement à ton appli de
-  navigation quand tu choisis d'y aller.
-- **Temps d'écran** : calculé sur le téléphone à partir du journal d'Android, jamais enregistré.
-- **Accessibilité** : ne sert qu'à éteindre l'écran. Le service n'écoute aucun événement et ne lit pas
-  ce qui est affiché.
+- **Side alphabet**: slide along the edge, the apps for each letter show up live.
+- **Search**: swipe up. From two letters on, the app opens if it is the only match. It also finds your
+  contacts, does sums and offers the web.
+- **Favorites and folders** on home: hold, then drag to reorder them.
+- **Gestures**: swipe down for notifications, sideways for an app of your choice.
+- **Long-press an app** for its shortcuts, then to rename it, hide it, file it, or ask for confirmation
+  before opening it.
+- **Messages**: the latest one shows under its app, and you can reply without opening it.
+- **Events, music, weather and today's forecast** under the clock, each one optional.
+- **Quick access**: tap the time, the date or the weather to open the matching app; long-press to pick another.
+- **Go** suggests directions to events with an address in the next four hours, and to home or work.
+- **Widgets** stacked under the clock: swipe sideways to switch, long-press to edit.
+- **Screen time** for the day, app by app, with limits past which Lisière asks for confirmation. It only
+  applies to apps opened from home.
+- **Backup** of the settings to a file, except widgets.
+- **Appearance**: color, subtle or no icons, icon packs, font, text size, background, side of the alphabet.
+- **Double-tap** the background to turn off the screen (optional).
 
-## Compiler
+Long-press the background for settings, or tap “Lisière” in the list.
 
-Il faut le SDK Android 37 et un JDK 17 ou 21. GraalVM ne convient pas : son `jlink` fait échouer la
-compilation.
+## Privacy
+
+No account, no statistics, no server of ours. Every access is optional:
+
+- **Internet**: only for the weather, off by default. The app sends [Open-Meteo](https://open-meteo.com/) the
+  coordinates of the chosen city, or your approximate location, rounded to the kilometer.
+- **Contacts**: searched on the phone, if you turn it on.
+- **Web search**: handed to the phone's search app when you tap the row, never before.
+- **Notifications**: read in memory to show messages and music, never stored or sent.
+- **Calendar**: read on the phone, for today's and tomorrow's events.
+- **Addresses**: kept on the phone and in your backups, passed only to your navigation app when you choose to go.
+- **Screen time**: worked out on the phone from Android's own log, never stored.
+- **Accessibility**: turns off the screen, and opens notifications if Android refuses the usual way. The
+  service listens to no event and reads nothing of what is displayed.
+
+## Build
+
+You need the Android 37 SDK and a JDK 17 or 21. GraalVM won't do: its `jlink` breaks the build.
 
 ```sh
 ./gradlew :app:testDebugUnitTest   # tests
-./gradlew :app:assembleRelease     # APK dans app/build/outputs/apk/release/
+./gradlew :app:assembleRelease     # APK in app/build/outputs/apk/release/
 adb install -r app/build/outputs/apk/release/app-release.apk
 ```
 
-Fonctionne à partir d'Android 10.
+The APK is signed with the key described in `~/.lisiere/signature.properties` (`storeFile`, `keyAlias`,
+`password`), or else with the machine's debug key. Code comments are in French.
 
-L'APK est signé avec la clé décrite dans `~/.lisiere/signature.properties` (`storeFile`, `keyAlias`,
-`password`), ou à défaut avec la clé de debug de la machine.
+## License
 
-## Publier une version
-
-Changer `versionCode` et `versionName`, puis pousser un tag `v<versionName>` : GitHub compile, signe
-l'APK et le joint à la [publication](https://github.com/pbourseau/lisiere/releases).
-
-## Licence
-
-[GPL-3.0](LICENSE). Les icônes des menus sont des
-[Material Icons](https://github.com/google/material-design-icons) (Apache 2.0). Les polices Figtree, Fraunces et Space Mono sont sous
-[SIL Open Font License](licenses/). Les données météo viennent
-d'[Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0).
+[GPL-3.0](LICENSE). Menu icons are [Material Icons](https://github.com/google/material-design-icons)
+(Apache 2.0). The Figtree, Fraunces and Space Mono fonts are under the
+[SIL Open Font License](licenses/). Weather data by [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0).

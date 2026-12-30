@@ -53,4 +53,7 @@ jobs:
         run: |
           apk="lisiere-$GITHUB_REF_NAME.apk"
           cp app/build/outputs/apk/release/app-release.apk "$apk"
-          gh release create "$GITHUB_REF_NAME" "$apk" --title "Lisière $GITHUB_REF_NAME" --generate-notes
+          code=$(sed -n 's/.*versionCode = \(.*\)/\1/p' app/build.gradle.kts)
+          notes=fastlane/metadata/android
+          { cat "$notes/en-US/changelogs/$code.txt"; printf '\n---\n\n'; cat "$notes/fr-FR/changelogs/$code.txt"; } > notes.md
+          gh release create "$GITHUB_REF_NAME" "$apk" --title "Lisière $GITHUB_REF_NAME" --notes-file notes.md

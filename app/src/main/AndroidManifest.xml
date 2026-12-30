@@ -6,6 +6,11 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <!-- Facultatif aussi : les contacts dans la recherche. -->
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+
+    <!-- Balayer vers le bas pour déplier les notifications. -->
+    <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
 
     <!-- Temps d'écran : une autorisation à part, que seul l'utilisateur peut donner dans les réglages d'Android. -->
     <uses-permission

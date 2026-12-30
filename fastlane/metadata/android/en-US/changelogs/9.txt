@@ -1,0 +1,7 @@
+- App menu and settings redesigned
+- Drag favorites to reorder them
+- Swipe down for notifications, sideways for an app of your choice
+- Search contacts, do sums, search the web
+- Today's forecast and rain within the hour
+- App available in English
+- Fixes: typing addresses, app names after changing language

@@ -41,7 +41,19 @@ data class Weather(
     /** Le moment du relevé, et le lieu demandé : un relevé d'un autre lieu ne vaut rien. */
     val at: Long,
     val place: String,
-)
+    val low: Int? = null,
+    val high: Int? = null,
+    /** Les quarts d'heure à venir où il pleuvra, par leur début. */
+    val rain: List<Long> = emptyList(),
+) {
+    /** Le début de la pluie si elle arrive dans l'heure ; `null` s'il pleut déjà ou s'il fait sec. */
+    fun rainSoon(now: Long): Long? {
+        if (sky in setOf(Sky.DRIZZLE, Sky.RAIN, Sky.SHOWERS, Sky.SNOW, Sky.STORM)) return null
+        return rain.filter { it + QUARTER > now }.minOrNull()?.takeIf { it <= now + 4 * QUARTER }
+    }
+}
+
+private const val QUARTER = 15 * 60_000L
 
 /** Les codes météo de l'OMM, tels que les donne Open-Meteo. */
 fun skyOf(code: Int): Sky = when (code) {
@@ -61,7 +73,13 @@ object OpenMeteo {
     private val json = Json { ignoreUnknownKeys = true }
 
     @Serializable
-    private class Forecast(val current: Current)
+    private class Forecast(val current: Current, val daily: Daily? = null, @SerialName("minutely_15") val quarters: Quarters? = null)
+
+    @Serializable
+    private class Daily(@SerialName("temperature_2m_min") val low: List<Double?>, @SerialName("temperature_2m_max") val high: List<Double?>)
+
+    @Serializable
+    private class Quarters(val time: List<Long>, val precipitation: List<Double?>)
 
     @Serializable
     private class Current(@SerialName("temperature_2m") val temperature: Double, @SerialName("weather_code") val code: Int, @SerialName("is_day") val day: Int)
@@ -74,13 +92,25 @@ object OpenMeteo {
 
     // Deux décimales situent à un kilomètre près : assez pour la météo, sans donner une adresse.
     fun forecastUrl(latitude: Double, longitude: Double): String =
-        "https://api.open-meteo.com/v1/forecast?latitude=%.2f&longitude=%.2f&current=temperature_2m,weather_code,is_day".format(Locale.ROOT, latitude, longitude)
+        (
+            "https://api.open-meteo.com/v1/forecast?latitude=%.2f&longitude=%.2f&current=temperature_2m,weather_code,is_day" +
+                "&daily=temperature_2m_min,temperature_2m_max&minutely_15=precipitation&forecast_days=1&forecast_minutely_15=8&timezone=auto&timeformat=unixtime"
+            ).format(Locale.ROOT, latitude, longitude)
 
     fun citiesUrl(name: String, language: String): String =
         "https://geocoding-api.open-meteo.com/v1/search?name=${URLEncoder.encode(name, "UTF-8")}&count=5&language=$language"
 
-    fun weather(answer: String, at: Long, place: String): Weather = json.decodeFromString(Forecast.serializer(), answer).current.let {
-        Weather(it.temperature.roundToInt(), skyOf(it.code), it.day == 1, at, place)
+    fun weather(answer: String, at: Long, place: String): Weather = json.decodeFromString(Forecast.serializer(), answer).run {
+        Weather(
+            current.temperature.roundToInt(),
+            skyOf(current.code),
+            current.day == 1,
+            at,
+            place,
+            low = daily?.low?.firstOrNull()?.roundToInt(),
+            high = daily?.high?.firstOrNull()?.roundToInt(),
+            rain = quarters?.run { time.zip(precipitation).filter { (_, fall) -> (fall ?: 0.0) >= 0.1 }.map { (start, _) -> start * 1_000 } }.orEmpty(),
+        )
     }
 
     fun cities(answer: String): List<City> = json.decodeFromString(Places.serializer(), answer).results.map {

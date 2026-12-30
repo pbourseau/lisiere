@@ -1,7 +1,8 @@
 package fr.lisiere.ui
 
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -25,8 +27,10 @@ import fr.lisiere.Sheet
 import fr.lisiere.apps.Catalog
 import fr.lisiere.apps.HomeItem
 import fr.lisiere.config.LauncherConfig
+import fr.lisiere.config.Side
 import fr.lisiere.info.LocalMessages
 import fr.lisiere.system.LockService
+import kotlin.math.abs
 
 @Composable
 fun HomePage(viewModel: LauncherViewModel, catalog: Catalog, config: LauncherConfig, isDefault: Boolean, onSetDefault: () -> Unit) {
@@ -44,9 +48,11 @@ fun HomePage(viewModel: LauncherViewModel, catalog: Catalog, config: LauncherCon
         }
         Spacer(Modifier.weight(1f).height(24.dp))
         // Le défilement n'est actif que s'il sert : sinon le balayage vers le haut ouvre la recherche.
-        Column(Modifier.swipeUpToSearch(viewModel).verticalScroll(scroll, enabled = scroll.canScrollForward || scroll.canScrollBackward)) {
-            catalog.home.forEach { item ->
-                when (item) {
+        Box(Modifier.homeSwipes(viewModel).verticalScroll(scroll, enabled = scroll.canScrollForward || scroll.canScrollBackward)) {
+            val items = catalog.home.associateBy { it.id }
+            FavoriteList(catalog.home.map { it.id }, onDragStart = viewModel::closeSheet, onReorder = { order -> viewModel.update { it.arrange(order) } }) { id ->
+                when (val item = items[id]) {
+                    null -> Unit
                     is HomeItem.App -> AppRow(item.app, config.icons, viewModel.repository, { viewModel.open(item.id) }, { viewModel.show(Sheet.AppMenu(item.id)) }, { viewModel.show(Sheet.Messages(item.id)) })
                     is HomeItem.Group -> ItemRow(item.folder.name, config.icons, { viewModel.show(Sheet.FolderContent(item.id)) }, { viewModel.show(Sheet.FolderMenu(item.id)) }, detail = folderMessage(item, catalog)) { FolderIcon() }
                 }
@@ -72,19 +78,33 @@ fun Modifier.homeGestures(viewModel: LauncherViewModel): Modifier {
             onDoubleTap = { if (page == Page.Home) LockService.lock() },
             onLongPress = { if (page == Page.Home) viewModel.show(Page.Settings) },
         )
-    }.swipeUpToSearch(viewModel)
+    }.homeSwipes(viewModel)
 }
 
+/** Balayer l'accueil : vers le haut la recherche, vers le bas les notifications, de côté l'appli choisie. */
 @Composable
-private fun Modifier.swipeUpToSearch(viewModel: LauncherViewModel): Modifier {
+private fun Modifier.homeSwipes(viewModel: LauncherViewModel): Modifier {
     val page by rememberUpdatedState(viewModel.page)
     return pointerInput(Unit) {
-        var travelled = 0f
-        detectVerticalDragGestures(onDragStart = { travelled = 0f }) { change, amount ->
+        var travelled = Offset.Zero
+        var done = false
+        detectDragGestures(onDragStart = {
+            travelled = Offset.Zero
+            done = false
+        }) { change, amount ->
             travelled += amount
-            if (page == Page.Home && travelled < -48.dp.toPx()) {
-                change.consume()
-                viewModel.show(Page.Search)
+            if (done || page != Page.Home) return@detectDragGestures
+            val (x, y) = travelled
+            val vertical = abs(y) > abs(x) * 1.5f && abs(y) > 48.dp.toPx()
+            // Plus long de côté : un geste vertical part souvent de travers.
+            val horizontal = abs(x) > abs(y) * 2 && abs(x) > 72.dp.toPx()
+            if (!vertical && !horizontal) return@detectDragGestures
+            done = true
+            change.consume()
+            when {
+                horizontal -> viewModel.swipe(if (x < 0) Side.LEFT else Side.RIGHT)
+                y < 0 -> viewModel.show(Page.Search)
+                viewModel.config.value.swipeDown -> viewModel.openNotifications()
             }
         }
     }

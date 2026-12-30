@@ -76,7 +76,7 @@ fun ItemRow(
     name: String,
     style: IconStyle,
     onClick: () -> Unit,
-    onLongClick: () -> Unit,
+    onLongClick: (() -> Unit)?,
     detail: String? = null,
     trailing: (@Composable () -> Unit)? = null,
     icon: @Composable () -> Unit,

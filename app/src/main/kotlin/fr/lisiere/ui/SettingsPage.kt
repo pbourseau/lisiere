@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -33,6 +34,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -43,6 +45,7 @@ import fr.lisiere.SettingsTopic
 import fr.lisiere.Sheet
 import fr.lisiere.apps.Catalog
 import fr.lisiere.config.LauncherConfig
+import fr.lisiere.config.Side
 import fr.lisiere.config.WeatherPlace
 import fr.lisiere.system.LockService
 
@@ -65,7 +68,8 @@ fun SettingsPage(topic: SettingsTopic?, viewModel: LauncherViewModel, catalog: C
                 SettingsTopic.WEATHER -> WeatherSettings(viewModel, config)
                 SettingsTopic.DEPARTURE -> DepartureSettings(viewModel, catalog, config)
                 SettingsTopic.SCREEN_TIME -> ScreenTimeSettings(viewModel, catalog, config)
-                SettingsTopic.GESTURES -> GestureSettings(viewModel, config)
+                SettingsTopic.SEARCH -> SearchSettings(viewModel, config)
+                SettingsTopic.GESTURES -> GestureSettings(viewModel, catalog, config)
                 SettingsTopic.HIDDEN -> HiddenApps(viewModel, catalog)
                 SettingsTopic.BACKUP -> BackupSettings(viewModel)
             }
@@ -96,6 +100,7 @@ private fun titleOf(topic: SettingsTopic) = when (topic) {
     SettingsTopic.WEATHER -> R.string.setting_weather
     SettingsTopic.DEPARTURE -> R.string.departure
     SettingsTopic.SCREEN_TIME -> R.string.setting_screen_time
+    SettingsTopic.SEARCH -> R.string.search_topic
     SettingsTopic.GESTURES -> R.string.setting_gestures
     SettingsTopic.HIDDEN -> R.string.setting_hidden_apps
     SettingsTopic.BACKUP -> R.string.setting_backup
@@ -145,6 +150,7 @@ private fun Summary(viewModel: LauncherViewModel, catalog: Catalog, config: Laun
         Line(SettingsTopic.SCREEN_TIME, R.drawable.ic_time, listed(R.string.lock_off, config.screenTime to R.string.summary_total, config.limits.isNotEmpty() to R.string.summary_limits, config.paused.isNotEmpty() to R.string.summary_paused))
     }
     SheetCard {
+        Line(SettingsTopic.SEARCH, R.drawable.ic_search, stringResource(if (config.searchContacts) R.string.summary_search_contacts else R.string.summary_search))
         Line(SettingsTopic.GESTURES, R.drawable.ic_touch, stringResource(if (config.railOnLeft) R.string.summary_rail_left else R.string.summary_rail_right))
         Line(SettingsTopic.HIDDEN, R.drawable.ic_hide, if (catalog.hidden.isEmpty()) stringResource(R.string.weather_none) else catalog.hidden.joinToString { it.name })
         Line(SettingsTopic.BACKUP, R.drawable.ic_save, stringResource(R.string.summary_backup))
@@ -180,12 +186,21 @@ private fun ScreenTimeSettings(viewModel: LauncherViewModel, catalog: Catalog, c
 }
 
 @Composable
-private fun GestureSettings(viewModel: LauncherViewModel, config: LauncherConfig) {
+private fun GestureSettings(viewModel: LauncherViewModel, catalog: Catalog, config: LauncherConfig) {
     val context = LocalContext.current
     val lockActive by LockService.active.collectAsStateWithLifecycle()
     SheetCard {
         Choice(R.string.setting_rail, listOf(true to R.string.side_left, false to R.string.side_right).named(), config.railOnLeft) { value -> viewModel.update { it.copy(railOnLeft = value) } }
         Toggle(stringResource(R.string.setting_status_bar), !config.statusBarHidden) { on -> viewModel.update { it.copy(statusBarHidden = !on) } }
+    }
+    SheetCard {
+        Toggle(stringResource(R.string.swipe_down), config.swipeDown) { on -> viewModel.update { it.copy(swipeDown = on) } }
+        listOf(Side.LEFT to R.string.swipe_left, Side.RIGHT to R.string.swipe_right).forEach { (side, name) ->
+            SheetRow(stringResource(name), { viewModel.show(Sheet.SwipeChoice(side)) }) {
+                Text(config.swipe(side)?.let(catalog::app)?.name ?: stringResource(R.string.swipe_nothing), Modifier.widthIn(max = 130.dp), fontSize = 15.sp, color = PanelSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Chevron()
+            }
+        }
     }
     SheetCard {
         SheetRow(stringResource(R.string.setting_lock), { openAccessibility(context) }) {

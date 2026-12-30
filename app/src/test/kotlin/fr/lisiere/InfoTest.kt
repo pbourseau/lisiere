@@ -73,4 +73,16 @@ class InfoTest {
         assertNull(WeatherSource.usable(weather, lyon, now = 4 * 3_600_000L))
         assertNull(WeatherSource.usable(weather, lyon.copy(weather = WeatherPlace.POSITION), now = 60_000))
     }
+
+    @Test
+    fun `lit les températures du jour et annonce la pluie de l'heure`() {
+        val answer = """{"current":{"temperature_2m":7.4,"weather_code":2,"is_day":1},"daily":{"temperature_2m_min":[2.6],"temperature_2m_max":[9.2]},"minutely_15":{"time":[0,900,1800,2700],"precipitation":[0.0,null,0.3,0.5]}}"""
+        val weather = OpenMeteo.weather(answer, at = 0, place = "x")
+        assertEquals(listOf<Any?>(3, 9, listOf(1_800_000L, 2_700_000L)), listOf(weather.low, weather.high, weather.rain))
+        assertEquals(1_800_000L, weather.rainSoon(now = 60_000))
+        assertEquals(1_800_000L, weather.rainSoon(now = 2_000_000))
+        assertNull(weather.rainSoon(now = 4_000_000))
+        assertNull(weather.copy(sky = Sky.RAIN).rainSoon(now = 60_000))
+        assertNull(weather.copy(rain = listOf(7_200_000L)).rainSoon(now = 60_000))
+    }
 }

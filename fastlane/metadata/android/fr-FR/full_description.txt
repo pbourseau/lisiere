@@ -1,0 +1,15 @@
+Lisière est un écran d'accueil minimaliste : une horloge, tes applis favorites, et un alphabet à parcourir du pouce pour atteindre toutes les autres. Libre, sans publicité, sans compte ni statistiques.
+
+* Alphabet latéral : glisse le long du bord, les applis s'affichent en direct
+* Recherche : applis, contacts, calculs, et le web si tu le demandes
+* Favoris et dossiers, à réordonner en les glissant
+* Raccourcis des applis, noms au choix, applis masquées
+* Messages sous l'appli qui les a reçus, avec réponse
+* Rendez-vous, musique, météo et prévisions du jour sous l'horloge
+* Bouton « Départ » : l'itinéraire vers ton prochain rendez-vous, la maison ou le travail
+* Widgets empilés
+* Temps d'écran, limites par jour et pause avant les applis qui distraient
+* Packs d'icônes, polices, fonds, taille du texte
+* Réglages sauvegardés dans un fichier
+
+Chaque autorisation est facultative et ne sert que sur le téléphone. Lisière ne contacte qu'un service, Open-Meteo, et seulement si tu actives la météo.

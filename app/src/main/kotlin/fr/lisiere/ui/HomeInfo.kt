@@ -83,7 +83,9 @@ fun HomeInfo(viewModel: LauncherViewModel, config: LauncherConfig) {
     }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Column {
-            Clock(viewModel, now, WeatherSource.usable(weather, config, now))
+            val usable = WeatherSource.usable(weather, config, now)
+            Clock(viewModel, now, usable)
+            if (config.forecast && usable != null) Forecast(viewModel, usable, now)
             if (config.screenTime) ScreenTimeLine(viewModel, now)
         }
         if (config.agenda) {
@@ -136,9 +138,21 @@ private fun Clock(viewModel: LauncherViewModel, now: Long, weather: Weather?) {
     }
 }
 
+/** Les températures du jour, et la pluie si elle arrive. */
+@Composable
+private fun Forecast(viewModel: LauncherViewModel, weather: Weather, now: Long) {
+    val context = LocalContext.current
+    val day = if (weather.low != null && weather.high != null) stringResource(R.string.forecast_day, weather.low, weather.high) else null
+    val rain = weather.rainSoon(now)?.let {
+        if (it <= now) stringResource(R.string.forecast_rain_now) else stringResource(R.string.forecast_rain, DateFormat.getTimeFormat(context).format(Date(it)))
+    }
+    val line = listOfNotNull(day, rain).joinToString(", ").ifEmpty { return }
+    Text(line.replaceFirstChar { it.uppercase() }, Modifier.opens(QuickApp.WEATHER, viewModel).padding(end = 12.dp, bottom = 10.dp), fontSize = 15.sp, lineHeight = 20.sp, style = onWallpaper())
+}
+
 /** Un toucher ouvre l'appli, un appui long permet d'en choisir une autre. */
 private fun Modifier.opens(use: QuickApp, viewModel: LauncherViewModel): Modifier =
-    clip(RoundedCornerShape(12.dp)).combinedClickable(onClick = { viewModel.open(use) }, onLongClick = { viewModel.show(Sheet.QuickChoice(use, goal = null)) })
+    clip(RoundedCornerShape(5.dp)).combinedClickable(onClick = { viewModel.open(use) }, onLongClick = { viewModel.show(Sheet.QuickChoice(use, goal = null)) })
 
 /** Propose où aller, ou ouvre l'appli de navigation. */
 @Composable
