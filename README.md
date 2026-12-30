@@ -66,6 +66,7 @@ l'APK et le joint à la [publication](https://github.com/pbourseau/lisiere/relea
 
 ## Licence
 
-[GPL-3.0](LICENSE). Les polices Figtree, Fraunces et Space Mono sont sous
+[GPL-3.0](LICENSE). Les icônes des menus sont des
+[Material Icons](https://github.com/google/material-design-icons) (Apache 2.0). Les polices Figtree, Fraunces et Space Mono sont sous
 [SIL Open Font License](licenses/). Les données météo viennent
 d'[Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0).

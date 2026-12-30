@@ -20,6 +20,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,12 +39,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -79,9 +83,9 @@ fun SheetContent(sheet: Sheet, viewModel: LauncherViewModel, catalog: Catalog, c
             .background(Panel)
             // Un toucher sur le panneau ne doit pas atteindre le voile, qui le fermerait.
             .clickable(interactionSource = null, indication = null) {}
-            .verticalScroll(rememberScrollState())
-            .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+            .verticalScroll(key(sheet) { rememberScrollState() })
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         CompositionLocalProvider(LocalTextStyle provides LocalTextStyle.current.copy(color = PanelInk)) {
             when (sheet) {
@@ -104,77 +108,76 @@ fun SheetContent(sheet: Sheet, viewModel: LauncherViewModel, catalog: Catalog, c
 
 @Composable
 private fun AppMenu(app: ShownApp, viewModel: LauncherViewModel, catalog: Catalog, config: LauncherConfig) {
-    fun apply(change: (LauncherConfig) -> LauncherConfig) {
-        viewModel.update(change)
-        viewModel.closeSheet()
-    }
     // `null` le temps de les lire.
     val shortcuts by produceState<List<AppShortcut>?>(null, app.id) { value = viewModel.repository.shortcuts(app.id) }
-    var customize by remember(app.id) { mutableStateOf(false) }
-    Title(nameOf(app))
+    SheetHeader(nameOf(app), app.name, { name -> viewModel.update { it.renameApp(app.id, name) } }, { AppIcon(app, mono = false, viewModel.repository) }) {
+        IconButton(R.drawable.ic_info, stringResource(R.string.app_info)) { viewModel.showInfo(app.id) }
+    }
     val actions = shortcuts ?: return
-    if (actions.isNotEmpty() && !customize) {
-        actions.forEach { shortcut ->
-            ChoiceRow(shortcut.label, onClick = { viewModel.open(app.id, Goal.Shortcut(shortcut.id)) }) {
-                // Sans icône, le nom reste aligné sur les autres.
-                Box(Modifier.size(38.dp)) { shortcut.icon?.let { Image(it, null, Modifier.fillMaxSize()) } }
+    if (actions.isNotEmpty()) {
+        SheetCard {
+            actions.forEach { shortcut ->
+                SheetRow(shortcut.label, onClick = { viewModel.open(app.id, Goal.Shortcut(shortcut.id)) }, mark = {
+                    // Sans icône, le nom reste aligné sur les autres.
+                    Box(Modifier.size(28.dp)) { shortcut.icon?.let { Image(it, null, Modifier.fillMaxSize()) } }
+                })
             }
         }
-        SheetButton(stringResource(R.string.customize)) { customize = true }
-        AppManagement(app, viewModel)
-        return
     }
-    NameField(app.name, stringResource(R.string.rename)) { name -> apply { it.renameApp(app.id, name) } }
     val favorite = app.id in config.favorites.orEmpty()
-    if (favorite) MoveButtons(app.id, viewModel, catalog)
-    SheetButton(stringResource(if (favorite) R.string.favorite_remove else R.string.favorite_add)) { apply { it.toggleFavorite(app.id) } }
-    if (config.folderOf(app.id) == null) {
-        SheetButton(stringResource(R.string.folder_put)) { viewModel.show(Sheet.FolderChoice(app.id)) }
-    } else {
-        SheetButton(stringResource(R.string.folder_take_out)) { apply { it.takeOut(app.id) } }
+    SheetCard {
+        if (favorite) MoveRow(app.id, viewModel, catalog)
+        Box(Modifier.padding(horizontal = 14.dp)) {
+            Toggle(stringResource(R.string.pause_enable), app.id in config.paused, onPanel = true) { viewModel.update { it.togglePause(app.id) } }
+        }
+        // Android ne donne pas le temps passé dans le profil professionnel.
+        if (!app.entry.work) {
+            SheetRow(stringResource(R.string.limit), onClick = { viewModel.show(Sheet.Limit(app.id)) }) {
+                Text(config.limits[app.id]?.let { durationOf(it) } ?: stringResource(R.string.limit_off), fontSize = 15.sp, color = PanelInk.copy(alpha = 0.7f))
+                Icon(painterResource(R.drawable.ic_chevron), null, Modifier.size(20.dp), tint = PanelInk.copy(alpha = 0.7f))
+            }
+        }
     }
-    SheetButton(stringResource(if (app.id in config.paused) R.string.pause_disable else R.string.pause_enable)) { apply { it.togglePause(app.id) } }
-    // Android ne donne pas le temps passé dans le profil professionnel.
-    if (!app.entry.work) {
-        val limit = config.limits[app.id]
-        SheetButton(if (limit == null) stringResource(R.string.limit_set) else stringResource(R.string.limit_change, durationOf(limit))) { viewModel.show(Sheet.Limit(app.id)) }
-    }
-    SheetButton(stringResource(R.string.hide)) { apply { it.hide(app.id) } }
-    AppManagement(app, viewModel)
-}
-
-@Composable
-private fun AppManagement(app: ShownApp, viewModel: LauncherViewModel) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        SheetButton(stringResource(R.string.app_info), Modifier.weight(1f)) { viewModel.showInfo(app.id) }
-        SheetButton(stringResource(R.string.uninstall), Modifier.weight(1f)) { viewModel.uninstall(app.id) }
+        Tile(if (favorite) R.drawable.ic_star else R.drawable.ic_star_outline, stringResource(R.string.favorite), Modifier.weight(1f), on = favorite) {
+            viewModel.update { it.toggleFavorite(app.id) }
+        }
+        val folder = config.folderOf(app.id)
+        Tile(R.drawable.ic_folder, stringResource(if (folder == null) R.string.folder else R.string.folder_take_out), Modifier.weight(1f), on = folder != null) {
+            if (folder == null) viewModel.show(Sheet.FolderChoice(app.id)) else viewModel.update { it.takeOut(app.id) }
+        }
+        Tile(R.drawable.ic_hide, stringResource(R.string.hide), Modifier.weight(1f)) { viewModel.hide(app.id) }
+        if (!app.entry.system) Tile(R.drawable.ic_delete, stringResource(R.string.uninstall), Modifier.weight(1f)) { viewModel.uninstall(app.id) }
     }
 }
 
 @Composable
 private fun FolderChoice(app: String, viewModel: LauncherViewModel, config: LauncherConfig) {
     Title(stringResource(R.string.folder_put))
-    config.folders.forEach { folder ->
-        SheetButton(folder.name) {
-            viewModel.update { it.putInFolder(folder.id, app) }
-            viewModel.show(Page.Home)
+    if (config.folders.isNotEmpty()) {
+        SheetCard {
+            config.folders.forEach { folder ->
+                SheetRow(folder.name, onClick = {
+                    viewModel.update { it.putInFolder(folder.id, app) }
+                    viewModel.show(Page.Home)
+                }, mark = { Icon(painterResource(R.drawable.ic_folder), null, Modifier.size(24.dp), tint = PanelInk) })
+            }
         }
     }
-    Text(stringResource(R.string.folder_new), Modifier.padding(top = 6.dp), fontSize = 14.sp)
-    NameField("", stringResource(R.string.folder_create)) { viewModel.createFolder(it, app) }
+    var name by remember { mutableStateOf("") }
+    InputBox(name, { name = it }, stringResource(R.string.folder_new), ImeAction.Done) { viewModel.createFolder(name, app) }
+    SheetButton(stringResource(R.string.folder_create), strong = name.isNotBlank(), enabled = name.isNotBlank()) { viewModel.createFolder(name, app) }
 }
 
 @Composable
 private fun FolderMenu(folder: Folder, viewModel: LauncherViewModel, catalog: Catalog) {
-    Title(folder.name)
-    NameField(folder.name, stringResource(R.string.rename)) { name ->
-        viewModel.update { it.renameFolder(folder.id, name) }
-        viewModel.closeSheet()
-    }
-    MoveButtons(folder.id, viewModel, catalog)
-    SheetButton(stringResource(R.string.folder_delete)) {
-        viewModel.update { it.deleteFolder(folder.id) }
-        viewModel.closeSheet()
+    SheetHeader(folder.name, folder.name, { name -> viewModel.update { it.renameFolder(folder.id, name) } }, { FolderIcon(PanelStrong) })
+    SheetCard {
+        MoveRow(folder.id, viewModel, catalog)
+        SheetRow(stringResource(R.string.folder_delete), onClick = {
+            viewModel.update { it.deleteFolder(folder.id) }
+            viewModel.closeSheet()
+        }) { Icon(painterResource(R.drawable.ic_delete), null, Modifier.size(22.dp), tint = PanelInk) }
     }
 }
 
@@ -264,15 +267,14 @@ private fun QuickChoice(sheet: Sheet.QuickChoice, viewModel: LauncherViewModel, 
         ),
     )
     Text(stringResource(R.string.quick_text), fontSize = 15.sp, lineHeight = 21.sp)
-    (if (all) catalog.apps else suited).forEach { app ->
-        ChoiceRow(
-            nameOf(app),
-            onClick = {
+    SheetCard {
+        (if (all) catalog.apps else suited).forEach { app ->
+            SheetRow(nameOf(app), onClick = {
                 viewModel.update { it.copy(quickApps = it.quickApps + (sheet.use to app.id)) }
                 viewModel.closeSheet()
                 sheet.goal?.let { viewModel.open(app.id, it) }
-            },
-        ) { AppIcon(app, mono = false, viewModel.repository) }
+            }, mark = { AppIcon(app, mono = false, viewModel.repository) })
+        }
     }
     if (!all) SheetButton(stringResource(R.string.quick_other)) { all = true }
 }
@@ -282,28 +284,15 @@ private fun Departure(destinations: List<Destination>, viewModel: LauncherViewMo
     val context = LocalContext.current
     fun go(address: String) = viewModel.open(QuickApp.NAVIGATION, Goal.Directions(address))
     Title(stringResource(R.string.departure_title))
-    destinations.forEach { (event, address) ->
-        ChoiceRow(event.title.ifBlank { stringResource(R.string.event_untitled) }, "${hour(context, event.begin)}, $address", { go(address) })
-    }
-    listOf(R.string.place_home to config.homeAddress, R.string.place_work to config.workAddress).forEach { (name, address) ->
-        if (address.isNotBlank()) ChoiceRow(stringResource(name), address, { go(address) })
-    }
-    SheetButton(stringResource(R.string.departure_elsewhere)) { viewModel.open(QuickApp.NAVIGATION) }
-}
-
-@Composable
-private fun ChoiceRow(name: String, detail: String? = null, onClick: () -> Unit, mark: @Composable () -> Unit = {}) {
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(role = Role.Button, onClick = onClick).heightIn(min = 54.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        mark()
-        Column {
-            Text(name, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (detail != null) Text(detail, fontSize = 14.sp, lineHeight = 19.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    SheetCard {
+        destinations.forEach { (event, address) ->
+            SheetRow(event.title.ifBlank { stringResource(R.string.event_untitled) }, { go(address) }, "${hour(context, event.begin)}, $address")
+        }
+        listOf(R.string.place_home to config.homeAddress, R.string.place_work to config.workAddress).forEach { (name, address) ->
+            if (address.isNotBlank()) SheetRow(stringResource(name), { go(address) }, address)
         }
     }
+    SheetButton(stringResource(R.string.departure_elsewhere)) { viewModel.open(QuickApp.NAVIGATION) }
 }
 
 @Composable
@@ -354,45 +343,44 @@ private fun WidgetMenu(id: Int, viewModel: LauncherViewModel, config: LauncherCo
 }
 
 @Composable
-private fun MoveButtons(id: String, viewModel: LauncherViewModel, catalog: Catalog) {
+private fun MoveRow(id: String, viewModel: LauncherViewModel, catalog: Catalog) {
     val shown = catalog.home.map { it.id }
     val index = shown.indexOf(id)
-    // Le panneau reste ouvert, pour déplacer de plusieurs places d'affilée.
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        SheetButton(stringResource(R.string.move_up), Modifier.weight(1f), enabled = index > 0) { viewModel.update { it.move(id, -1, shown) } }
-        SheetButton(stringResource(R.string.move_down), Modifier.weight(1f), enabled = index in 0 until shown.lastIndex) { viewModel.update { it.move(id, 1, shown) } }
+    SheetRow(stringResource(R.string.place)) {
+        // Le panneau cache les favoris : sans ce rang, on déplacerait à l'aveugle.
+        Text(stringResource(R.string.place_rank, index + 1, shown.size), fontSize = 15.sp, color = PanelInk.copy(alpha = 0.7f))
+        IconButton(R.drawable.ic_up, stringResource(R.string.move_up), enabled = index > 0) { viewModel.update { it.move(id, -1, shown) } }
+        IconButton(R.drawable.ic_down, stringResource(R.string.move_down), enabled = index in 0 until shown.lastIndex) { viewModel.update { it.move(id, 1, shown) } }
     }
 }
 
 @Composable
 fun Title(text: String) {
-    Text(text, Modifier.padding(bottom = 4.dp), fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+    Text(text, Modifier.padding(start = 4.dp, top = 4.dp, bottom = 2.dp), fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
 }
 
 @Composable
-private fun NameField(initial: String, action: String, onDone: (String) -> Unit) {
-    var name by remember(initial) { mutableStateOf(initial) }
-    InputBox(name, { name = it }, stringResource(R.string.name), ImeAction.Done) { onDone(name) }
-    // Rien à valider tant que le nom n'a pas changé.
-    if (name != initial) SheetButton(action, strong = true) { onDone(name) }
-}
-
-@Composable
-fun InputBox(value: String, onChange: (String) -> Unit, hint: String, action: ImeAction, onAction: () -> Unit) {
+fun InputBox(value: String, onChange: (String) -> Unit, hint: String, action: ImeAction, modifier: Modifier = Modifier, selectAll: Boolean = false, onAction: () -> Unit) {
+    var field by remember { mutableStateOf(TextFieldValue(value, if (selectAll) TextRange(0, value.length) else TextRange(value.length))) }
+    // Le texte peut aussi changer de l'extérieur.
+    val current = if (field.text == value) field else TextFieldValue(value, TextRange(value.length))
     val shape = RoundedCornerShape(14.dp)
     BasicTextField(
-        value = value,
-        onValueChange = onChange,
-        modifier = Modifier.fillMaxWidth(),
+        value = current,
+        onValueChange = {
+            field = it
+            if (it.text != value) onChange(it.text)
+        },
+        modifier = modifier.fillMaxWidth(),
         singleLine = true,
         textStyle = LocalTextStyle.current.copy(color = PanelInk, fontSize = 16.sp),
         cursorBrush = SolidColor(PanelInk),
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = action),
         keyboardActions = KeyboardActions { onAction() },
-        decorationBox = { field ->
+        decorationBox = { text ->
             Box(Modifier.background(Color.White, shape).border(1.dp, Color(0xFFB9B1AC), shape).heightIn(min = 48.dp).padding(horizontal = 14.dp), contentAlignment = Alignment.CenterStart) {
                 if (value.isEmpty()) Text(hint, color = PanelInk.copy(alpha = 0.65f), fontSize = 16.sp)
-                field()
+                text()
             }
         },
     )

@@ -165,7 +165,7 @@ private fun CityChoice(viewModel: LauncherViewModel, city: City?) {
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (city != null) Text("${city.name}, ${city.region}", fontSize = 17.sp)
-        InputBox(name, { name = it }, stringResource(R.string.city_search), ImeAction.Search, ::search)
+        InputBox(name, { name = it }, stringResource(R.string.city_search), ImeAction.Search, onAction = ::search)
         if (name.isNotBlank() && found.isEmpty()) PillButton(stringResource(R.string.city_find), SettingsButton, Color.White, onClick = ::search)
         problem?.let { Text(stringResource(it), fontSize = 15.sp, color = Accent) }
         found.forEach { option ->

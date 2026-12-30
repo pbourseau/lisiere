@@ -36,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -127,7 +128,13 @@ private fun SheetLayer(viewModel: LauncherViewModel, catalog: Catalog, config: L
     val sheet = viewModel.sheet
     // Garde le dernier panneau affiché pendant qu'il se referme.
     var shown by remember { mutableStateOf(sheet) }
-    LaunchedEffect(sheet) { if (sheet != null) shown = sheet }
+    val focus = LocalFocusManager.current
+    LaunchedEffect(sheet) {
+        if (sheet == null) return@LaunchedEffect
+        shown = sheet
+        // Ferme le clavier de la recherche, qui prendrait la moitié de l'écran.
+        focus.clearFocus()
+    }
 
     AnimatedVisibility(sheet != null, enter = fadeIn(), exit = fadeOut()) {
         Box(Modifier.fillMaxSize().background(Color(0x66000000)).clickable(interactionSource = null, indication = null) { viewModel.closeSheet() })

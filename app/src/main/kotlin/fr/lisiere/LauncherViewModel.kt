@@ -138,8 +138,13 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         sheet = null
     }
 
-    /** Ce que fait le geste retour : fermer le panneau, sinon revenir à l'accueil. */
-    fun back() = if (sheet != null) closeSheet() else show(Page.Home)
+    /** Ce que fait le geste retour : revenir au menu de l'appli, fermer le panneau, sinon revenir à l'accueil. */
+    fun back() = when (val current = sheet) {
+        null -> show(Page.Home)
+        is Sheet.Limit -> show(Sheet.AppMenu(current.app))
+        is Sheet.FolderChoice -> show(Sheet.AppMenu(current.app))
+        else -> closeSheet()
+    }
 
     /** L'écran n'est plus visible : on retrouvera l'accueil, sauf au retour d'un réglage du téléphone. */
     fun onLeft() {
@@ -208,6 +213,12 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 is Goal.Directions -> repository.navigate(app, goal.address) || repository.launch(app)
             },
         )
+    }
+
+    fun hide(app: String) {
+        update { it.hide(app) }
+        closeSheet()
+        Toast.makeText(getApplication(), R.string.hide_done, Toast.LENGTH_LONG).show()
     }
 
     fun showInfo(app: String) {

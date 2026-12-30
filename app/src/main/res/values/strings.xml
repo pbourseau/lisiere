@@ -20,21 +20,23 @@
     <string name="pause_open">Ouvrir quand même</string>
 
     <string name="name">Nom affiché</string>
-    <string name="customize">Personnaliser</string>
     <string name="rename">Renommer</string>
-    <string name="favorite_add">Ajouter aux favoris</string>
-    <string name="favorite_remove">Retirer des favoris</string>
+    <string name="rename_done">Garder ce nom</string>
+    <string name="favorite">Favori</string>
+    <string name="place">Place sur l’accueil</string>
+    <string name="place_rank">%1$d sur %2$d</string>
     <string name="move_up">Monter</string>
     <string name="move_down">Descendre</string>
     <string name="folder_put">Ranger dans un dossier</string>
-    <string name="folder_take_out">Sortir du dossier</string>
+    <string name="folder">Dossier</string>
+    <string name="folder_take_out">Sortir</string>
     <string name="folder_new">Nom du nouveau dossier</string>
     <string name="folder_create">Créer le dossier</string>
     <string name="folder_delete">Supprimer le dossier</string>
     <string name="folder_empty">Ce dossier est vide.</string>
-    <string name="pause_enable">Demander confirmation avant d’ouvrir</string>
-    <string name="pause_disable">Ouvrir sans confirmation</string>
+    <string name="pause_enable">Confirmer avant d’ouvrir</string>
     <string name="hide">Masquer</string>
+    <string name="hide_done">Appli masquée. Tu la retrouveras en bas des réglages.</string>
     <string name="app_info">Infos sur l’appli</string>
     <string name="uninstall">Désinstaller</string>
 
@@ -137,8 +139,8 @@
         <item quantity="one">%d ouverture</item>
         <item quantity="other">%d ouvertures</item>
     </plurals>
-    <string name="limit_set">Fixer une limite par jour</string>
-    <string name="limit_change">Limite par jour : %s</string>
+    <string name="limit">Limite par jour</string>
+    <string name="limit_off">Aucune</string>
     <string name="limit_title">Limite par jour pour %s</string>
     <string name="limit_text">Au-delà, Lisière te demandera confirmation avant d’ouvrir l’appli.</string>
     <string name="limit_none">Aucune limite</string>

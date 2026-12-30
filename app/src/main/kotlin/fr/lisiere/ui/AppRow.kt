@@ -111,8 +111,8 @@ fun AppIcon(app: ShownApp, mono: Boolean, repository: AppRepository) {
 
 /** Quatre pastilles, comme les applis rangées à l'intérieur. */
 @Composable
-fun FolderIcon() {
-    Canvas(Modifier.size(44.dp).background(Color(0x33FFFFFF), CircleShape)) {
+fun FolderIcon(ground: Color = Color(0x33FFFFFF)) {
+    Canvas(Modifier.size(44.dp).background(ground, CircleShape)) {
         val tile = 9.dp.toPx()
         val gap = 3.dp.toPx()
         val start = (size.width - 2 * tile - gap) / 2

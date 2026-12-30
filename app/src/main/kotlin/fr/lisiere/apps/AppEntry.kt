@@ -10,6 +10,8 @@ data class AppEntry(
     val work: Boolean = false,
     /** Date de mise à jour de l'appli : son icône a pu changer. */
     val updatedAt: Long = 0,
+    /** Livrée avec le téléphone : Android ne la désinstalle pas. */
+    val system: Boolean = false,
 )
 
 /** Une action proposée par une appli : « Nouveau message », « Itinéraire domicile »… */

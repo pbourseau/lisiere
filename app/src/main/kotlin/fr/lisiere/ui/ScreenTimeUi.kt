@@ -32,6 +32,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.lisiere.LauncherViewModel
 import fr.lisiere.R
+import fr.lisiere.Sheet
 import fr.lisiere.apps.Catalog
 import fr.lisiere.apps.ShownApp
 import fr.lisiere.config.LauncherConfig
@@ -76,14 +77,14 @@ fun LimitSheet(app: ShownApp, viewModel: LauncherViewModel, config: LauncherConf
             line.forEach { minutes ->
                 SheetButton(durationOf(minutes), Modifier.weight(1f), strong = config.limits[app.id] == minutes) {
                     viewModel.update { it.limit(app.id, minutes) }
-                    viewModel.closeSheet()
+                    viewModel.show(Sheet.AppMenu(app.id))
                 }
             }
         }
     }
     SheetButton(stringResource(R.string.limit_none), enabled = app.id in config.limits) {
         viewModel.update { it.limit(app.id, null) }
-        viewModel.closeSheet()
+        viewModel.show(Sheet.AppMenu(app.id))
     }
 }
 

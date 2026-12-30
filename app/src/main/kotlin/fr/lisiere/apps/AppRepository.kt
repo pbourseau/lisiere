@@ -2,6 +2,7 @@ package fr.lisiere.apps
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.LauncherActivityInfo
 import android.content.pm.LauncherApps
 import android.content.pm.PackageManager
@@ -86,6 +87,7 @@ class AppRepository(private val context: Context, scope: CoroutineScope) {
                 packageName = info.componentName.packageName,
                 work = info.user != Process.myUserHandle(),
                 updatedAt = runCatching { context.packageManager.getPackageInfo(info.componentName.packageName, 0).lastUpdateTime }.getOrDefault(0),
+                system = info.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM != 0,
             )
         }
     }
