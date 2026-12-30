@@ -60,6 +60,8 @@ fun HomeSettings(viewModel: LauncherViewModel, config: LauncherConfig) {
     }
     if (askAgenda.denied) Denied()
     SheetCard {
+        Toggle(stringResource(R.string.show_alarm), config.alarm) { on -> viewModel.update { it.copy(alarm = on) } }
+        Toggle(stringResource(R.string.show_notes), config.showNotes) { on -> viewModel.update { it.copy(showNotes = on) } }
         Toggle(stringResource(R.string.show_messages), config.messages) { on -> viewModel.update { it.copy(messages = on) } }
         Toggle(stringResource(R.string.show_music), config.music) { on -> viewModel.update { it.copy(music = on) } }
     }
@@ -71,6 +73,7 @@ fun HomeSettings(viewModel: LauncherViewModel, config: LauncherConfig) {
         SheetRow(stringResource(R.string.widget_add), { viewModel.show(Page.WidgetPicker) }) { Chevron() }
     }
     Hint(stringResource(R.string.widgets_hint))
+    Profiles(viewModel, config)
 }
 
 @Composable
@@ -168,7 +171,7 @@ private fun Denied() {
     }
 }
 
-private fun openNotificationAccess(context: Context) {
+fun openNotificationAccess(context: Context) {
     val intent = if (Build.VERSION.SDK_INT >= 30) {
         Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
             .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, NotificationService.component(context).flattenToString())

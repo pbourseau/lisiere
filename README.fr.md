@@ -34,12 +34,21 @@ Télécharge l'APK de la [dernière version](https://github.com/pbourseau/lisier
   et vers la maison ou le travail si tu les as renseignés.
 - **Widgets** empilés sous l'horloge : glisse de côté pour passer de l'un à l'autre, appui long pour les
   modifier.
-- **Temps d'écran** du jour, appli par appli, et une limite au-delà de laquelle Lisière demande
-  confirmation. Elle ne joue que pour les applis ouvertes depuis l'accueil.
+- **Temps d'écran** des sept derniers jours, appli par appli.
+- **Limites de temps** par jour, pour une appli ou tout un dossier, ou par ouverture. Lisière prévient une
+  minute avant la fin, puis redemande confirmation ou revient à l'accueil, d'où que l'appli soit ouverte.
+- **Confirmation** avant d'ouvrir les applis de ton choix, toujours ou à certaines heures.
+- **Favoris selon l'heure** : d'autres favoris pour le soir ou le travail.
+- **Concentration** : pendant un moment, l'accueil ne montre que les applis gardées et les autres demandent
+  confirmation.
+- **Notes rapides** sous l'horloge, **minuteurs** et **actions des applis** depuis la recherche.
+- Panneaux et réglages **clairs, sombres ou aux couleurs du fond d'écran**.
+- **Applis masquées** derrière ton empreinte et **sauvegarde automatique** chaque semaine, si tu le veux.
+- **Raccourcis d'applis** parmi les favoris, et **prochain réveil** sous l'horloge.
 - **Sauvegarde** des réglages dans un fichier, widgets exceptés.
 - **Personnalisation** : icônes en couleur, discrètes ou absentes, packs d'icônes, police, taille du texte, fond,
   côté de l'alphabet, barre d'état.
-- **Double tap** sur le fond pour éteindre l'écran (facultatif).
+- **Double tap** sur le fond pour éteindre l'écran, chercher ou ouvrir une appli.
 
 Les réglages s'ouvrent par un appui long sur le fond, ou en touchant « Lisière » dans la liste.
 
@@ -58,8 +67,9 @@ Aucun compte, aucune statistique, aucun serveur à nous. Chaque accès est facul
 - **Adresses** : gardées sur le téléphone et dans tes sauvegardes, transmises seulement à ton appli de
   navigation quand tu choisis d'y aller.
 - **Temps d'écran** : calculé sur le téléphone à partir du journal d'Android, jamais enregistré.
-- **Accessibilité** : éteint l'écran, et déplie les notifications si Android refuse la voie habituelle. Le
-  service n'écoute aucun événement et ne lit pas ce qui est affiché.
+- **Accessibilité** : éteint l'écran, et déplie les notifications si Android refuse la voie habituelle. Si
+  tu fixes une limite de temps, et seulement dans ce cas, il sait aussi quelle appli est à l'écran ; rien
+  n'est enregistré. Il ne lit pas ce qui est affiché.
 
 ## Compiler
 

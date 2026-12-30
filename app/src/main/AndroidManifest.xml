@@ -17,6 +17,12 @@
         android:name="android.permission.PACKAGE_USAGE_STATS"
         tools:ignore="ProtectedPermissions" />
 
+    <!-- Lancer un minuteur depuis la recherche. -->
+    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+
+    <!-- Protéger la liste des applis masquées, si l'utilisateur le demande. -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+
     <!-- Pour proposer la désinstallation d'une appli depuis son menu. -->
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
 

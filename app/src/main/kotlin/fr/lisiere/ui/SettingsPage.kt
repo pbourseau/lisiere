@@ -3,6 +3,8 @@ package fr.lisiere.ui
 import android.content.Context
 import android.content.Intent
 import android.provider.Settings
+import android.widget.Toast
+import androidx.activity.compose.LocalActivity
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
@@ -44,10 +46,13 @@ import fr.lisiere.R
 import fr.lisiere.SettingsTopic
 import fr.lisiere.Sheet
 import fr.lisiere.apps.Catalog
+import fr.lisiere.config.DoubleTap
 import fr.lisiere.config.LauncherConfig
 import fr.lisiere.config.Side
 import fr.lisiere.config.WeatherPlace
 import fr.lisiere.system.LockService
+import fr.lisiere.system.canLock
+import fr.lisiere.system.unlock
 
 /** Le sommaire des réglages, ou l'un de ses sujets. */
 @Composable
@@ -70,8 +75,8 @@ fun SettingsPage(topic: SettingsTopic?, viewModel: LauncherViewModel, catalog: C
                 SettingsTopic.SCREEN_TIME -> ScreenTimeSettings(viewModel, catalog, config)
                 SettingsTopic.SEARCH -> SearchSettings(viewModel, config)
                 SettingsTopic.GESTURES -> GestureSettings(viewModel, catalog, config)
-                SettingsTopic.HIDDEN -> HiddenApps(viewModel, catalog)
-                SettingsTopic.BACKUP -> BackupSettings(viewModel)
+                SettingsTopic.HIDDEN -> HiddenApps(viewModel, catalog, config)
+                SettingsTopic.BACKUP -> BackupSettings(viewModel, config)
             }
         }
     }
@@ -110,10 +115,12 @@ private fun titleOf(topic: SettingsTopic) = when (topic) {
 @Composable
 private fun Summary(viewModel: LauncherViewModel, catalog: Catalog, config: LauncherConfig, isDefault: Boolean, onSetDefault: () -> Unit) {
     val context = LocalContext.current
+    val activity = LocalActivity.current
+    val title = stringResource(R.string.setting_hidden_apps)
 
     @Composable
     fun Line(topic: SettingsTopic, @DrawableRes icon: Int, summary: String) {
-        SheetRow(stringResource(titleOf(topic)), { viewModel.show(Page.Topic(topic)) }, summary, mark = { TopicIcon(icon) }) { Chevron() }
+        SheetRow(stringResource(titleOf(topic)), { if (topic == SettingsTopic.HIDDEN && config.lockHidden && activity != null) unlock(activity, title) { viewModel.show(Page.Topic(topic)) } else viewModel.show(Page.Topic(topic)) }, summary, mark = { TopicIcon(icon) }) { Chevron() }
     }
 
     @Composable
@@ -147,13 +154,27 @@ private fun Summary(viewModel: LauncherViewModel, catalog: Catalog, config: Laun
             R.drawable.ic_navigation,
             listed(R.string.summary_departure, config.agenda to R.string.summary_events, config.homeAddress.isNotBlank() to R.string.place_home, config.workAddress.isNotBlank() to R.string.place_work),
         )
-        Line(SettingsTopic.SCREEN_TIME, R.drawable.ic_time, listed(R.string.lock_off, config.screenTime to R.string.summary_total, config.limits.isNotEmpty() to R.string.summary_limits, config.paused.isNotEmpty() to R.string.summary_paused))
+        Line(SettingsTopic.SCREEN_TIME, R.drawable.ic_time, listed(R.string.lock_off, config.screenTime to R.string.summary_total, config.hasLimits to R.string.summary_limits, config.paused.isNotEmpty() to R.string.summary_paused))
+        SheetRow(stringResource(R.string.focus), { viewModel.show(Sheet.Focus) }, if (config.focusUntil > System.currentTimeMillis()) stringResource(R.string.focus_until, clockTime(config.focusUntil)) else stringResource(R.string.focus_summary), mark = { TopicIcon(R.drawable.ic_focus) }) { Chevron() }
     }
     SheetCard {
         Line(SettingsTopic.SEARCH, R.drawable.ic_search, stringResource(if (config.searchContacts) R.string.summary_search_contacts else R.string.summary_search))
         Line(SettingsTopic.GESTURES, R.drawable.ic_touch, stringResource(if (config.railOnLeft) R.string.summary_rail_left else R.string.summary_rail_right))
-        Line(SettingsTopic.HIDDEN, R.drawable.ic_hide, if (catalog.hidden.isEmpty()) stringResource(R.string.weather_none) else catalog.hidden.joinToString { it.name })
+        Line(
+            SettingsTopic.HIDDEN,
+            R.drawable.ic_hide,
+            if (config.lockHidden) {
+                stringResource(R.string.hidden_locked)
+            } else if (catalog.hidden.isEmpty()) {
+                stringResource(R.string.weather_none)
+            } else {
+                catalog.hidden.joinToString { it.name }
+            },
+        )
         Line(SettingsTopic.BACKUP, R.drawable.ic_save, stringResource(R.string.summary_backup))
+    }
+    SheetCard {
+        SheetRow(stringResource(R.string.welcome_again), { viewModel.show(Page.Welcome) }) { Chevron() }
     }
     val version = remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() }
     Hint(stringResource(R.string.version, version))
@@ -171,13 +192,30 @@ private fun ScreenTimeSettings(viewModel: LauncherViewModel, catalog: Catalog, c
     SheetCard {
         Toggle(stringResource(R.string.show_screen_time), config.screenTime) { on -> viewModel.update { it.copy(screenTime = on) } }
     }
-    if (config.screenTime || config.limits.isNotEmpty() || config.paused.isNotEmpty()) UsageAccess(viewModel)
+    SheetCard {
+        SheetRow(stringResource(R.string.pause_seconds), { viewModel.show(Sheet.PauseSeconds) }) {
+            Text(stringResource(R.string.duration_seconds, config.pauseSeconds), fontSize = 15.sp, color = PanelSoft)
+            Chevron()
+        }
+    }
+    if (config.screenTime || config.hasLimits || config.paused.isNotEmpty()) UsageAccess(viewModel)
+    if (config.hasLimits) ServiceAccess()
+    if (viewModel.screenTime.allowed()) SheetCard { SheetRow(stringResource(R.string.screen_time_week), { viewModel.show(Sheet.ScreenTime) }) { Chevron() } }
+    PauseSlots(viewModel, config)
     Subtitle(R.string.watched_apps)
-    val watched = (config.limits.keys + config.paused).mapNotNull(catalog::app).sortedBy { it.name.lowercase() }
-    if (watched.isNotEmpty()) {
+    val watched = (config.limits.keys + config.sessions.keys + config.paused).mapNotNull(catalog::app).filter { !config.lockHidden || it.id !in config.hidden }.sortedBy { it.name.lowercase() }
+    val folders = config.folders.filter { it.limit != null }
+    if (watched.isNotEmpty() || folders.isNotEmpty()) {
         SheetCard {
+            folders.forEach { folder ->
+                SheetRow(folder.name, { viewModel.show(Sheet.FolderMenu(folder.id)) }, stringResource(R.string.watched_limit, durationOf(folder.limit ?: 0)), mark = { FolderIcon(PanelStrong, PanelOnStrong) }) { Chevron() }
+            }
             watched.forEach { app ->
-                val details = listOfNotNull(config.limits[app.id]?.let { stringResource(R.string.watched_limit, durationOf(it)) }, if (app.id in config.paused) stringResource(R.string.watched_paused) else null)
+                val details = listOfNotNull(
+                    config.limits[app.id]?.let { stringResource(R.string.watched_limit, durationOf(it)) },
+                    config.sessions[app.id]?.let { stringResource(R.string.watched_session, durationOf(it.minutes)) },
+                    if (app.id in config.paused) stringResource(R.string.watched_paused) else null,
+                )
                 SheetRow(nameOf(app), { viewModel.show(Sheet.AppMenu(app.id)) }, details.joinToString(", "), mark = { AppIcon(app, mono = false, viewModel.repository) }) { Chevron() }
             }
         }
@@ -203,22 +241,38 @@ private fun GestureSettings(viewModel: LauncherViewModel, catalog: Catalog, conf
         }
     }
     SheetCard {
-        SheetRow(stringResource(R.string.setting_lock), { openAccessibility(context) }) {
-            Text(stringResource(if (lockActive) R.string.lock_on else R.string.lock_off), fontSize = 15.sp, color = PanelSoft)
+        SheetRow(stringResource(R.string.double_tap), { viewModel.show(Sheet.DoubleTapChoice) }) {
+            val action = when (config.doubleTap) {
+                DoubleTap.LOCK -> stringResource(R.string.double_tap_lock)
+                DoubleTap.SEARCH -> stringResource(R.string.double_tap_search)
+                DoubleTap.FOCUS -> stringResource(R.string.focus)
+                DoubleTap.APP -> config.doubleTapApp?.let(catalog::app)?.name ?: stringResource(R.string.swipe_nothing)
+                DoubleTap.NOTHING -> stringResource(R.string.swipe_nothing)
+            }
+            Text(action, Modifier.widthIn(max = 160.dp), fontSize = 15.sp, color = PanelSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Chevron()
         }
     }
-    if (!lockActive) Hint(stringResource(R.string.lock_explanation))
+    if (config.doubleTap == DoubleTap.LOCK && !lockActive) {
+        Hint(stringResource(R.string.lock_explanation), PanelAlert)
+        SheetButton(stringResource(R.string.service_access_open)) { openAccessibility(context) }
+    }
 }
 
-private fun openAccessibility(context: Context) = context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+fun openAccessibility(context: Context) = context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
 
 @Composable
-private fun HiddenApps(viewModel: LauncherViewModel, catalog: Catalog) {
+private fun HiddenApps(viewModel: LauncherViewModel, catalog: Catalog, config: LauncherConfig) {
+    val context = LocalContext.current
+    SheetCard {
+        Toggle(stringResource(R.string.hidden_lock), config.lockHidden) { on ->
+            if (!on || canLock(context)) viewModel.update { it.copy(lockHidden = on) } else Toast.makeText(context, R.string.hidden_lock_missing, Toast.LENGTH_LONG).show()
+        }
+    }
     if (catalog.hidden.isNotEmpty()) {
         SheetCard {
             catalog.hidden.forEach { app ->
-                SheetRow(nameOf(app), mark = { AppIcon(app, mono = false, viewModel.repository) }) {
+                SheetRow(nameOf(app), { viewModel.open(app.id) }, mark = { AppIcon(app, mono = false, viewModel.repository) }) {
                     PillButton(stringResource(R.string.show_again), PanelButton, PanelInk) { viewModel.update { it.show(app.id) } }
                 }
             }

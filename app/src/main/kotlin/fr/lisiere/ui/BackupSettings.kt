@@ -1,7 +1,9 @@
 package fr.lisiere.ui
 
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
+import android.text.format.DateFormat
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -11,13 +13,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import fr.lisiere.LauncherViewModel
 import fr.lisiere.R
+import fr.lisiere.config.LauncherConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.Date
 
 /** Enregistre les réglages dans un fichier choisi par l'utilisateur, ou les relit. */
 @Composable
-fun BackupSettings(viewModel: LauncherViewModel) {
+fun BackupSettings(viewModel: LauncherViewModel, config: LauncherConfig) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     fun say(message: Int) = Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
@@ -39,12 +43,29 @@ fun BackupSettings(viewModel: LauncherViewModel) {
             }
         }
     }
+    val folder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { chosen ->
+        if (chosen != null) {
+            context.contentResolver.takePersistableUriPermission(chosen, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            // La première sauvegarde part tout de suite : on voit aussitôt si le dossier convient.
+            viewModel.update { it.copy(backupFolder = chosen.toString(), backupAt = 0) }
+            viewModel.backUpIfDue()
+        }
+    }
     SheetCard {
         SheetRow(stringResource(R.string.backup_export), { export.launch("lisiere.json") }) { Chevron() }
         // Selon les téléphones, un .json n'est pas toujours reconnu comme tel : on laisse tout choisir.
         SheetRow(stringResource(R.string.backup_import), { import.launch(arrayOf("*/*")) }) { Chevron() }
     }
     Hint(stringResource(R.string.backup_text))
+    SheetCard {
+        Toggle(stringResource(R.string.backup_auto), config.backupFolder != null) { on ->
+            if (on) folder.launch(null) else viewModel.update { it.copy(backupFolder = null, backupAt = 0) }
+        }
+    }
+    if (config.backupFolder != null) {
+        val last = config.backupAt
+        if (last > 0) Hint(stringResource(R.string.backup_last, DateFormat.getLongDateFormat(context).format(Date(last)))) else Hint(stringResource(R.string.backup_waiting), PanelAlert)
+    }
 }
 
 private suspend fun write(context: Context, file: Uri, text: String): Boolean = withContext(Dispatchers.IO) {

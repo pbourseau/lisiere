@@ -31,11 +31,19 @@ Download the APK from the [latest release](https://github.com/pbourseau/lisiere/
 - **Quick access**: tap the time, the date or the weather to open the matching app; long-press to pick another.
 - **Go** suggests directions to events with an address in the next four hours, and to home or work.
 - **Widgets** stacked under the clock: swipe sideways to switch, long-press to edit.
-- **Screen time** for the day, app by app, with limits past which Lisière asks for confirmation. It only
-  applies to apps opened from home.
+- **Screen time** over the last seven days, app by app.
+- **Time limits** per day, for an app or a whole folder, or per opening. Lisière warns you a minute before the
+  end, then asks again or goes back to home, wherever the app was opened from.
+- **Confirmation** before opening the apps you choose, all the time or only at certain hours.
+- **Favorites by time of day**: another set for the evening or for work.
+- **Focus**: for a while, home shows only the apps you keep, and the others ask for confirmation.
+- **Quick notes** under the clock, **timers** and **app actions** from the search.
+- **Light, dark or wallpaper-colored** panels and settings.
+- **Hidden apps** behind your fingerprint, and a weekly **automatic backup**, both optional.
+- **App shortcuts** among the favorites, and the **next alarm** under the clock.
 - **Backup** of the settings to a file, except widgets.
 - **Appearance**: color, subtle or no icons, icon packs, font, text size, background, side of the alphabet.
-- **Double-tap** the background to turn off the screen (optional).
+- **Double-tap** the background to turn off the screen, search or open an app.
 
 Long-press the background for settings, or tap “Lisière” in the list.
 
@@ -51,8 +59,9 @@ No account, no statistics, no server of ours. Every access is optional:
 - **Calendar**: read on the phone, for today's and tomorrow's events.
 - **Addresses**: kept on the phone and in your backups, passed only to your navigation app when you choose to go.
 - **Screen time**: worked out on the phone from Android's own log, never stored.
-- **Accessibility**: turns off the screen, and opens notifications if Android refuses the usual way. The
-  service listens to no event and reads nothing of what is displayed.
+- **Accessibility**: turns off the screen, and opens notifications if Android refuses the usual way. If
+  you set a time limit, and only then, it is also told which app is on screen; nothing is stored. It
+  reads nothing of what is displayed.
 
 ## Build
 

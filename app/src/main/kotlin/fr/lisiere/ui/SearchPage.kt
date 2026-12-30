@@ -30,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -47,16 +48,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import fr.lisiere.Goal
 import fr.lisiere.LauncherViewModel
 import fr.lisiere.R
 import fr.lisiere.Sheet
 import fr.lisiere.apps.Catalog
 import fr.lisiere.apps.ShownApp
+import fr.lisiere.config.HomeShortcut
 import fr.lisiere.config.IconStyle
 import fr.lisiere.config.LauncherConfig
 import fr.lisiere.info.Contact
 import fr.lisiere.info.calculate
 import fr.lisiere.info.roundedForDisplay
+import fr.lisiere.info.timerIn
 import java.math.BigDecimal
 import java.text.NumberFormat
 
@@ -76,6 +80,9 @@ fun SearchPage(viewModel: LauncherViewModel, catalog: Catalog, config: LauncherC
     val results = remember(query, catalog) { catalog.search(query) }
     var contacts by remember { mutableStateOf<List<Contact>>(emptyList()) }
     val sum = remember(query) { calculate(query) }
+    val timer = remember(query) { timerIn(query) }
+    val shortcuts by produceState(emptyList<HomeShortcut>()) { value = viewModel.repository.allShortcuts() }
+    val actions = remember(query, catalog, shortcuts) { catalog.searchShortcuts(query, shortcuts) }
     val focus = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
@@ -92,7 +99,7 @@ fun SearchPage(viewModel: LauncherViewModel, catalog: Catalog, config: LauncherC
     LaunchedEffect(query) {
         contacts = if (config.searchContacts) viewModel.contacts.search(query) else emptyList()
         // Plus qu'une appli possible : inutile de la toucher. Pas dès la première lettre, trop surprenant.
-        if (config.openOnlyMatch && longer && query.trim().length >= 2 && contacts.isEmpty()) catalog.search(query).singleOrNull()?.let(::open)
+        if (config.openOnlyMatch && longer && query.trim().length >= 2 && contacts.isEmpty() && timer == null && catalog.searchShortcuts(query, shortcuts).isEmpty()) catalog.search(query).singleOrNull()?.let(::open)
     }
 
     Column(Modifier.fillMaxSize().imePadding()) {
@@ -110,7 +117,9 @@ fun SearchPage(viewModel: LauncherViewModel, catalog: Catalog, config: LauncherC
             keyboardActions = KeyboardActions(onGo = {
                 when {
                     query.isBlank() || sum != null -> Unit
+                    timer != null -> viewModel.startTimer(timer)
                     results.isNotEmpty() -> open(results.first())
+                    actions.isNotEmpty() -> actions.first().let { viewModel.open(it.app.id, Goal.Shortcut(it.shortcut.shortcut)) }
                     contacts.isNotEmpty() -> viewModel.open(contacts.first())
                     else -> viewModel.searchWeb(query.trim())
                 }
@@ -124,9 +133,15 @@ fun SearchPage(viewModel: LauncherViewModel, catalog: Catalog, config: LauncherC
         )
         AppList(results, viewModel, config, ::open, before = {
             if (sum != null) item(key = "calcul") { SumRow(sum) }
+            if (timer != null) item(key = "minuteur") { FoundRow(R.drawable.ic_time, stringResource(R.string.timer_start), query.trim()) { viewModel.startTimer(timer) } }
         }) {
+            items(actions, key = { it.id }) { action ->
+                ItemRow(action.name, config.icons, { viewModel.open(action.app.id, Goal.Shortcut(action.shortcut.shortcut)) }, onLongClick = null, detail = nameOf(action.app)) {
+                    ShortcutIcon(action, config.icons == IconStyle.MONO, viewModel.repository)
+                }
+            }
             items(contacts, key = { it.uri.toString() }) { contact -> FoundRow(R.drawable.ic_person, contact.name) { viewModel.open(contact) } }
-            if (query.isNotBlank() && sum == null) item(key = "web") { FoundRow(R.drawable.ic_search, stringResource(R.string.search_web, query.trim())) { viewModel.searchWeb(query.trim()) } }
+            if (query.isNotBlank() && sum == null && timer == null) item(key = "web") { FoundRow(R.drawable.ic_search, stringResource(R.string.search_web, query.trim())) { viewModel.searchWeb(query.trim()) } }
         }
     }
 }

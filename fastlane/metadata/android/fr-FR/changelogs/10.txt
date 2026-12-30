@@ -1,0 +1,9 @@
+- Limites de temps par ouverture ou par dossier, annoncées une minute avant, d'où que l'appli soit ouverte
+- Confirmation : attente et heures au choix
+- Temps d'écran sur sept jours
+- Mode concentration, favoris selon l'heure
+- Raccourcis d'applis, notes et prochain réveil sur l'accueil
+- Minuteurs et actions des applis dans la recherche
+- Thème sombre, couleurs du fond d'écran
+- Applis masquées derrière ton empreinte, sauvegarde chaque semaine
+- Présentation au premier lancement

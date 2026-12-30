@@ -8,8 +8,11 @@ Lisière is a minimalist home screen: a clock, your favorite apps, and an alphab
 * Events, music, weather and today's forecast under the clock
 * "Go" button: directions to your next event, home or work
 * Stacked widgets
-* Screen time, daily limits and a pause before distracting apps
+* Screen time over the week, limits per day, folder or opening, and a pause before distracting apps
+* Focus mode, and other favorites for the evening or for work
+* Quick notes, timers from the search
 * Icon packs, fonts, backgrounds, text size
-* Settings saved to a file
+* Light, dark or wallpaper colors
+* Settings saved to a file, every week if you like
 
 Every permission is optional and used only on the phone. Lisière connects to a single service, Open-Meteo, and only if you turn on the weather.

@@ -1,5 +1,6 @@
 package fr.lisiere.ui
 
+import android.os.Build
 import android.text.format.DateFormat
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
@@ -44,6 +45,7 @@ import fr.lisiere.config.Background
 import fr.lisiere.config.IconStyle
 import fr.lisiere.config.LauncherConfig
 import fr.lisiere.config.LauncherFont
+import fr.lisiere.config.PanelLook
 import fr.lisiere.config.TextSize
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -81,7 +83,7 @@ fun LookSettings(viewModel: LauncherViewModel, catalog: Catalog, config: Launche
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         LauncherFont.entries.forEach { font ->
             Sample(nameOf(font), font == config.font, { viewModel.update { it.copy(font = font) } }) {
-                Box(Modifier.fillMaxSize().background(Color.White), contentAlignment = Alignment.Center) { Text("Aa", fontSize = 26.sp, fontFamily = familyOf(font)) }
+                Box(Modifier.fillMaxSize().background(PanelCard), contentAlignment = Alignment.Center) { Text("Aa", fontSize = 26.sp, fontFamily = familyOf(font)) }
             }
         }
     }
@@ -96,6 +98,11 @@ fun LookSettings(viewModel: LauncherViewModel, catalog: Catalog, config: Launche
             listOf(IconStyle.COLOR to R.string.icons_color, IconStyle.MONO to R.string.icons_mono, IconStyle.NONE to R.string.icons_none).named(),
             config.icons,
         ) { value -> viewModel.update { it.copy(icons = value) } }
+    }
+    Subtitle(R.string.panels)
+    SheetCard {
+        Choice(null, listOf(PanelLook.LIGHT to R.string.panels_light, PanelLook.DARK to R.string.panels_dark, PanelLook.SYSTEM to R.string.panels_system).named(), config.panels) { value -> viewModel.update { it.copy(panels = value) } }
+        if (Build.VERSION.SDK_INT >= 31) Toggle(stringResource(R.string.wallpaper_colors), config.wallpaperColors) { on -> viewModel.update { it.copy(wallpaperColors = on) } }
     }
     if (config.icons != IconStyle.COLOR) return
     val packs by produceState<List<IconPackInfo>?>(null, catalog) { value = withContext(Dispatchers.IO) { IconPack.installed(context) } }
@@ -162,6 +169,7 @@ private fun RowScope.Sample(name: String, on: Boolean, onSelect: () -> Unit, con
             autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = 13.sp),
             lineHeight = 16.sp,
             fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+            softWrap = false,
             maxLines = 1,
         )
     }
@@ -185,7 +193,7 @@ fun <T> Choice(@StringRes title: Int?, options: List<Pair<T, String>>, selected:
                         .padding(horizontal = 4.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(name, color = if (on) Color.White else PanelInk, autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = 15.sp), fontWeight = FontWeight.Medium, maxLines = 1)
+                    Text(name, color = if (on) PanelOnStrong else PanelInk, autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = 15.sp), fontWeight = FontWeight.Medium, softWrap = false, maxLines = 1)
                 }
             }
         }

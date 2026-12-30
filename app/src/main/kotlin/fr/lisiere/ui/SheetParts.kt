@@ -28,7 +28,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -73,11 +72,11 @@ fun SheetHeader(title: String, name: String, onRename: (String) -> Unit, icon: @
 /** Un groupe de lignes. */
 @Composable
 fun SheetCard(content: @Composable () -> Unit) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White).padding(vertical = 4.dp)) { content() }
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(PanelCard).padding(vertical = 4.dp)) { content() }
 }
 
 @Composable
-fun SheetRow(name: String, onClick: (() -> Unit)? = null, detail: String? = null, selected: Boolean? = null, mark: (@Composable () -> Unit)? = null, trailing: @Composable () -> Unit = {}) {
+fun SheetRow(name: String, onClick: (() -> Unit)? = null, detail: String? = null, selected: Boolean? = null, lines: Int = 2, mark: (@Composable () -> Unit)? = null, trailing: @Composable () -> Unit = {}) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -94,7 +93,7 @@ fun SheetRow(name: String, onClick: (() -> Unit)? = null, detail: String? = null
     ) {
         if (mark != null) Box(Modifier.padding(end = 14.dp)) { mark() }
         Column(Modifier.weight(1f)) {
-            Text(name, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(name, fontSize = 17.sp, lineHeight = 22.sp, maxLines = lines, overflow = TextOverflow.Ellipsis)
             if (detail != null) Text(detail, color = PanelSoft, fontSize = 14.sp, lineHeight = 19.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         trailing()
@@ -110,7 +109,7 @@ fun Check() = Icon(painterResource(R.drawable.ic_check), null, Modifier.size(22.
 /** Une action en icône, son nom dessous ; foncée quand elle est active. */
 @Composable
 fun Tile(@DrawableRes icon: Int, name: String, modifier: Modifier = Modifier, on: Boolean = false, onClick: () -> Unit) {
-    val ink = if (on) Color.White else PanelInk
+    val ink = if (on) PanelOnStrong else PanelInk
     Column(
         modifier
             .clip(RoundedCornerShape(20.dp))

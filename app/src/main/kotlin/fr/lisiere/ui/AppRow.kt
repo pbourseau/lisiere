@@ -19,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -26,6 +27,9 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.res.stringResource
@@ -36,6 +40,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.lisiere.R
 import fr.lisiere.apps.AppRepository
+import fr.lisiere.apps.HomeItem
 import fr.lisiere.apps.ShownApp
 import fr.lisiere.config.IconStyle
 import fr.lisiere.info.LocalMessages
@@ -85,7 +90,7 @@ fun ItemRow(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .combinedClickable(onClick = onClick, onLongClickLabel = stringResource(R.string.menu), onLongClick = onLongClick)
             .heightIn(min = 56.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -109,16 +114,25 @@ fun AppIcon(app: ShownApp, mono: Boolean, repository: AppRepository) {
     }
 }
 
+/** L'icône du raccourci ; à défaut, celle de l'appli. */
+@Composable
+fun ShortcutIcon(item: HomeItem.Shortcut, mono: Boolean, repository: AppRepository) {
+    val icon by produceState<ImageBitmap?>(null, item.id) { value = repository.shortcutIcon(item.app.id, item.shortcut.shortcut) }
+    val found = icon ?: return AppIcon(item.app, mono, repository)
+    val grey = remember { ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }) }
+    Image(found, contentDescription = null, Modifier.size(44.dp), colorFilter = grey.takeIf { mono })
+}
+
 /** Quatre pastilles, comme les applis rangées à l'intérieur. */
 @Composable
-fun FolderIcon(ground: Color = Color(0x33FFFFFF)) {
+fun FolderIcon(ground: Color = Color(0x33FFFFFF), ink: Color = Color.White) {
     Canvas(Modifier.size(44.dp).background(ground, CircleShape)) {
         val tile = 9.dp.toPx()
         val gap = 3.dp.toPx()
         val start = (size.width - 2 * tile - gap) / 2
         for (x in 0..1) {
             for (y in 0..1) {
-                drawRoundRect(Color.White, Offset(start + x * (tile + gap), start + y * (tile + gap)), Size(tile, tile), CornerRadius(tile / 3))
+                drawRoundRect(ink, Offset(start + x * (tile + gap), start + y * (tile + gap)), Size(tile, tile), CornerRadius(tile / 3))
             }
         }
     }

@@ -20,16 +20,17 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import fr.lisiere.Goal
 import fr.lisiere.LauncherViewModel
 import fr.lisiere.Page
 import fr.lisiere.R
 import fr.lisiere.Sheet
 import fr.lisiere.apps.Catalog
 import fr.lisiere.apps.HomeItem
+import fr.lisiere.config.IconStyle
 import fr.lisiere.config.LauncherConfig
 import fr.lisiere.config.Side
 import fr.lisiere.info.LocalMessages
-import fr.lisiere.system.LockService
 import kotlin.math.abs
 
 @Composable
@@ -54,6 +55,9 @@ fun HomePage(viewModel: LauncherViewModel, catalog: Catalog, config: LauncherCon
                 when (val item = items[id]) {
                     null -> Unit
                     is HomeItem.App -> AppRow(item.app, config.icons, viewModel.repository, { viewModel.open(item.id) }, { viewModel.show(Sheet.AppMenu(item.id)) }, { viewModel.show(Sheet.Messages(item.id)) })
+                    is HomeItem.Shortcut -> ItemRow(item.name, config.icons, { viewModel.open(item.app.id, Goal.Shortcut(item.shortcut.shortcut)) }, { viewModel.show(Sheet.ShortcutMenu(item.id)) }) {
+                        ShortcutIcon(item, config.icons == IconStyle.MONO, viewModel.repository)
+                    }
                     is HomeItem.Group -> ItemRow(item.folder.name, config.icons, { viewModel.show(Sheet.FolderContent(item.id)) }, { viewModel.show(Sheet.FolderMenu(item.id)) }, detail = folderMessage(item, catalog)) { FolderIcon() }
                 }
             }
@@ -75,7 +79,7 @@ fun Modifier.homeGestures(viewModel: LauncherViewModel): Modifier {
     return pointerInput(Unit) {
         detectTapGestures(
             onTap = { if (page != Page.Home) viewModel.show(Page.Home) },
-            onDoubleTap = { if (page == Page.Home) LockService.lock() },
+            onDoubleTap = { if (page == Page.Home) viewModel.doubleTap() },
             onLongPress = { if (page == Page.Home) viewModel.show(Page.Settings) },
         )
     }.homeSwipes(viewModel)

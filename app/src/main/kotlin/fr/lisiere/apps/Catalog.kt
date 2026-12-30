@@ -1,6 +1,7 @@
 package fr.lisiere.apps
 
 import fr.lisiere.config.Folder
+import fr.lisiere.config.HomeShortcut
 import fr.lisiere.config.LauncherConfig
 import java.text.Collator
 import java.text.Normalizer
@@ -19,6 +20,10 @@ sealed interface HomeItem {
 
     data class Group(val folder: Folder) : HomeItem {
         override val id get() = folder.id
+    }
+
+    data class Shortcut(val shortcut: HomeShortcut, val app: ShownApp, val name: String) : HomeItem {
+        override val id get() = shortcut.id
     }
 }
 
@@ -41,7 +46,20 @@ class Catalog(entries: List<AppEntry>, private val config: LauncherConfig) {
     val letters: List<Char> = byLetter.keys.sortedWith(compareBy({ it == OTHER }, { it }))
 
     val home: List<HomeItem> = config.favorites.orEmpty().mapNotNull { id ->
-        byId[id]?.let(HomeItem::App) ?: config.folder(id)?.let(HomeItem::Group)
+        byId[id]?.let(HomeItem::App) ?: config.folder(id)?.let(HomeItem::Group) ?: shortcut(id)
+    }
+
+    /** Les actions dont un mot commence par [query], sans celles des applis masquées. */
+    fun searchShortcuts(query: String, shortcuts: List<HomeShortcut>): List<HomeItem.Shortcut> {
+        val wanted = simplify(query.trim())
+        if (wanted.length < 2) return emptyList()
+        return shortcuts.filter { shortcut -> simplify(shortcut.label).let { it.startsWith(wanted) || " $wanted" in it } }
+            .mapNotNull { shortcut -> byId[shortcut.app]?.let { HomeItem.Shortcut(shortcut, it, shortcut.label) } }.take(4)
+    }
+
+    /** Un raccourci posé sur l'accueil ; `null` si son appli n'est plus là. */
+    fun shortcut(id: String): HomeItem.Shortcut? = config.shortcut(id)?.let { shortcut ->
+        everyId[shortcut.app]?.let { HomeItem.Shortcut(shortcut, it, config.names[id] ?: shortcut.label) }
     }
 
     /** Masquée ou non : une appli masquée peut encore s'ouvrir depuis l'horloge ou la météo. */

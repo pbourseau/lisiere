@@ -1,0 +1,9 @@
+- Time limits per opening or per folder, warned a minute before the end, wherever the app was opened from
+- Confirmation: waiting time and hours of your choice
+- Screen time over seven days
+- Focus mode, favorites by time of day
+- App shortcuts, quick notes and next alarm on home
+- Timers and app actions in the search
+- Dark theme, wallpaper colors
+- Hidden apps behind your fingerprint, weekly backup
+- Introduction on first launch

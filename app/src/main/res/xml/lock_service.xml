@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Aucun événement écouté, aucun contenu lu : le service ne sert qu'à éteindre l'écran. -->
+<!-- Aucun contenu lu. Aucun événement écouté non plus, sauf si une appli a une limite de temps (voir LockService). -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
     android:accessibilityFeedbackType="feedbackGeneric"
     android:canRetrieveWindowContent="false"

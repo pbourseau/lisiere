@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.drawable.toBitmap
 import androidx.core.net.toUri
+import fr.lisiere.config.HomeShortcut
 import fr.lisiere.config.QuickApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -117,6 +118,33 @@ class AppRepository(private val context: Context, scope: CoroutineScope) {
             AppShortcut(shortcut.id, (shortcut.shortLabel ?: shortcut.longLabel ?: "").toString(), icon?.toBitmap(ICON_SIZE, ICON_SIZE)?.asImageBitmap())
         }
     }
+
+    suspend fun shortcutIcon(id: String, shortcut: String): ImageBitmap? = icons["$id#$shortcut"] ?: withContext(Dispatchers.IO) {
+        val info = infos[id] ?: return@withContext null
+        val query = LauncherApps.ShortcutQuery()
+            .setPackage(info.componentName.packageName)
+            .setShortcutIds(listOf(shortcut))
+            .setQueryFlags(LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC or LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST or LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED)
+        runCatching { launcherApps.getShortcuts(query, info.user)?.firstOrNull()?.let { launcherApps.getShortcutIconDrawable(it, 0) } }.getOrNull()
+            ?.toBitmap(ICON_SIZE, ICON_SIZE)?.asImageBitmap()?.also { icons.put("$id#$shortcut", it) }
+    }
+
+    /** Les actions de toutes les applis, pour la recherche. */
+    suspend fun allShortcuts(): List<HomeShortcut> = withContext(Dispatchers.IO) {
+        if (runCatching { launcherApps.hasShortcutHostPermission() }.getOrDefault(false).not()) return@withContext emptyList()
+        val query = LauncherApps.ShortcutQuery().setQueryFlags(LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC or LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST)
+        launcherApps.profiles.flatMap { user ->
+            val serial = users.getSerialNumberForUser(user)
+            runCatching { launcherApps.getShortcuts(query, user) }.getOrNull().orEmpty().filter { it.isEnabled }.mapNotNull { shortcut ->
+                val app = "${shortcut.activity?.flattenToString()}@$serial"
+                val label = (shortcut.shortLabel ?: shortcut.longLabel ?: return@mapNotNull null).toString()
+                if (app in infos) HomeShortcut("shortcut:$app#${shortcut.id}", app, shortcut.id, label) else null
+            }
+        }
+    }
+
+    /** Demande à Android de garder ces raccourcis de l'appli, même quand elle ne les propose plus. */
+    fun keepShortcuts(id: String, shortcuts: List<String>): Boolean = withInfo(id) { launcherApps.pinShortcuts(it.componentName.packageName, shortcuts, it.user) }
 
     fun launchShortcut(id: String, shortcut: String): Boolean = withInfo(id) { launcherApps.startShortcut(it.componentName.packageName, shortcut, null, null, it.user) }
 

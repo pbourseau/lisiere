@@ -37,6 +37,10 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -46,6 +50,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.lisiere.LauncherViewModel
 import fr.lisiere.Page
+import fr.lisiere.R
 import fr.lisiere.apps.Catalog
 import fr.lisiere.config.Background
 import fr.lisiere.config.LauncherConfig
@@ -65,7 +70,7 @@ fun LauncherScreen(viewModel: LauncherViewModel) {
     val setDefault = { roleRequest.launch(roles.createRequestRoleIntent(RoleManager.ROLE_HOME)) }
 
     val page = viewModel.page
-    StatusBar(hidden = config.statusBarHidden, onLight = page == Page.Settings || page is Page.Topic || page == Page.WidgetPicker)
+    StatusBar(hidden = config.statusBarHidden, onLight = !darkPanels(config) && (page == Page.Settings || page is Page.Topic || page == Page.WidgetPicker || page == Page.Welcome))
     // Toujours actif : le geste retour ne doit jamais fermer l'accueil.
     BackHandler { viewModel.back() }
 
@@ -81,42 +86,47 @@ fun LauncherScreen(viewModel: LauncherViewModel) {
 private fun Layers(viewModel: LauncherViewModel, catalog: Catalog, config: LauncherConfig, isDefault: Boolean, setDefault: () -> Unit) {
     val page = viewModel.page
     Box(Modifier.fillMaxSize()) {
-        Landscape(config.background, Modifier.fillMaxSize())
-        // Le fond s'assombrit derrière une liste, et un peu tout le temps s'il vient du téléphone.
-        val resting = if (config.background == Background.PHONE) 0.2f else 0f
-        val veil by animateFloatAsState(if (page == Page.Home) resting else 0.6f, label = "voile")
-        Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black, alpha = veil) }.homeGestures(viewModel))
+        // Derrière un panneau, rien ne doit rester à portée de TalkBack.
+        Box(if (viewModel.sheet == null) Modifier.fillMaxSize() else Modifier.fillMaxSize().clearAndSetSemantics {}) {
+            Landscape(config.background, Modifier.fillMaxSize())
+            // Le fond s'assombrit derrière une liste, et un peu tout le temps s'il vient du téléphone.
+            val resting = if (config.background == Background.PHONE) 0.2f else 0f
+            val veil by animateFloatAsState(if (page == Page.Home) resting else 0.6f, label = "voile")
+            Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black, alpha = veil) }.homeGestures(viewModel))
 
-        if (page == Page.Settings || page is Page.Topic) {
-            SettingsPage((page as? Page.Topic)?.topic, viewModel, catalog, config, isDefault, setDefault)
-        } else if (page == Page.WidgetPicker) {
-            WidgetPickerPage(viewModel::back)
-        } else {
-            Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))) {
-                val sides = if (config.railOnLeft) Modifier.padding(start = 52.dp, end = 24.dp) else Modifier.padding(start = 24.dp, end = 52.dp)
-                Box(sides.padding(top = 20.dp, bottom = 12.dp)) {
-                    when (page) {
-                        is Page.Letter -> LetterPage(page.letter, viewModel, catalog, config)
-                        Page.Search -> SearchPage(viewModel, catalog, config)
-                        else -> HomePage(viewModel, catalog, config, isDefault, setDefault)
+            if (page == Page.Settings || page is Page.Topic) {
+                SettingsPage((page as? Page.Topic)?.topic, viewModel, catalog, config, isDefault, setDefault)
+            } else if (page == Page.Welcome) {
+                WelcomePage(viewModel, catalog, config, isDefault, setDefault)
+            } else if (page == Page.WidgetPicker) {
+                WidgetPickerPage(viewModel::back)
+            } else {
+                Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))) {
+                    val sides = if (config.railOnLeft) Modifier.padding(start = 52.dp, end = 24.dp) else Modifier.padding(start = 24.dp, end = 52.dp)
+                    Box(sides.padding(top = 20.dp, bottom = 12.dp)) {
+                        when (page) {
+                            is Page.Letter -> LetterPage(page.letter, viewModel, catalog, config)
+                            Page.Search -> SearchPage(viewModel, catalog, config)
+                            else -> HomePage(viewModel, catalog, config, isDefault, setDefault)
+                        }
                     }
-                }
-                if (page == Page.Home) {
-                    DepartureButton(viewModel, Modifier.align(Alignment.TopEnd).padding(top = 24.dp, end = 12.dp))
-                }
-                if (page != Page.Search) {
-                    val selected = if (page is Page.Letter) catalog.letters.indexOf(page.letter) + 1 else 0
-                    LetterRail(
-                        letters = catalog.letters,
-                        selected = selected,
-                        onLeft = config.railOnLeft,
-                        onSelect = { viewModel.show(if (it == 0) Page.Home else Page.Letter(catalog.letters[it - 1])) },
-                        modifier = Modifier
-                            .align(if (config.railOnLeft) Alignment.CenterStart else Alignment.CenterEnd)
-                            .padding(top = 130.dp, bottom = 20.dp)
-                            .width(44.dp)
-                            .fillMaxHeight(),
-                    )
+                    if (page == Page.Home) {
+                        DepartureButton(viewModel, Modifier.align(Alignment.TopEnd).padding(top = 24.dp, end = 12.dp))
+                    }
+                    if (page != Page.Search) {
+                        val selected = if (page is Page.Letter) catalog.letters.indexOf(page.letter) + 1 else 0
+                        LetterRail(
+                            letters = catalog.letters,
+                            selected = selected,
+                            onLeft = config.railOnLeft,
+                            onSelect = { viewModel.show(if (it == 0) Page.Home else Page.Letter(catalog.letters[it - 1])) },
+                            modifier = Modifier
+                                .align(if (config.railOnLeft) Alignment.CenterStart else Alignment.CenterEnd)
+                                .padding(top = 130.dp, bottom = 20.dp)
+                                .width(44.dp)
+                                .fillMaxHeight(),
+                        )
+                    }
                 }
             }
         }
@@ -130,6 +140,7 @@ private fun SheetLayer(viewModel: LauncherViewModel, catalog: Catalog, config: L
     // Garde le dernier panneau affiché pendant qu'il se referme.
     var shown by remember { mutableStateOf(sheet) }
     val focus = LocalFocusManager.current
+    val close = stringResource(R.string.close)
     LaunchedEffect(sheet) {
         if (sheet == null) return@LaunchedEffect
         shown = sheet
@@ -138,7 +149,7 @@ private fun SheetLayer(viewModel: LauncherViewModel, catalog: Catalog, config: L
     }
 
     AnimatedVisibility(sheet != null, enter = fadeIn(), exit = fadeOut()) {
-        Box(Modifier.fillMaxSize().background(Color(0x66000000)).clickable(interactionSource = null, indication = null) { viewModel.closeSheet() })
+        Box(Modifier.fillMaxSize().background(Color(0x66000000)).clickable(interactionSource = null, indication = null, onClickLabel = close) { viewModel.closeSheet() }.semantics { contentDescription = close })
     }
     AnimatedVisibility(sheet != null, enter = slideInVertically { it / 3 } + fadeIn(), exit = slideOutVertically { it / 3 } + fadeOut()) {
         Box(Modifier.fillMaxSize().safeDrawingPadding().padding(12.dp), contentAlignment = Alignment.BottomCenter) {

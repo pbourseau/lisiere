@@ -1,5 +1,6 @@
 package fr.lisiere.ui
 
+import android.app.AlarmManager
 import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
@@ -39,8 +40,10 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -52,6 +55,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import fr.lisiere.LauncherViewModel
+import fr.lisiere.Page
 import fr.lisiere.R
 import fr.lisiere.Sheet
 import fr.lisiere.config.LauncherConfig
@@ -64,6 +68,7 @@ import fr.lisiere.info.nextEvents
 import fr.lisiere.system.NotificationService
 import fr.lisiere.system.Track
 import kotlinx.coroutines.delay
+import java.text.SimpleDateFormat
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -86,6 +91,8 @@ fun HomeInfo(viewModel: LauncherViewModel, config: LauncherConfig) {
             val usable = WeatherSource.usable(weather, config, now)
             Clock(viewModel, now, usable)
             if (config.forecast && usable != null) Forecast(viewModel, usable, now)
+            if (config.focusUntil > now) FocusLine(viewModel, config)
+            if (config.alarm) NextAlarm(viewModel, now)
             if (config.screenTime) ScreenTimeLine(viewModel, now)
         }
         if (config.agenda) {
@@ -94,6 +101,7 @@ fun HomeInfo(viewModel: LauncherViewModel, config: LauncherConfig) {
             val local = LocalDateTime.ofInstant(Instant.ofEpochMilli(now), ZoneId.systemDefault())
             nextEvents(events, local).forEach { EventCard(it, local) }
         }
+        if (config.showNotes) NoteLines(viewModel, config)
         if (config.music) {
             val track by NotificationService.track.collectAsStateWithLifecycle()
             track?.takeIf { it.playing || SystemClock.elapsedRealtime() - it.since < PAUSE_SHOWN }?.let { MusicCard(it) { viewModel.openPlayer(it.packageName) } }
@@ -122,13 +130,13 @@ private fun Clock(viewModel: LauncherViewModel, now: Long, weather: Weather?) {
     val context = LocalContext.current
     val locale = LocalConfiguration.current.locales[0]
     val date = remember(now / 60_000, locale) {
-        DateFormat.format(DateFormat.getBestDateTimePattern(locale, "EEEEdMMMM"), now).toString().replaceFirstChar { it.titlecase(locale) }
+        SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, "EEEEdMMMM"), locale).format(now).replaceFirstChar { it.titlecase(locale) }
     }
     val shadow = onWallpaper()
     // Sans AM ni PM : la grande horloge n'en a pas la place.
     val time = DateFormat.format(if (DateFormat.is24HourFormat(context)) "H:mm" else "h:mm", now).toString()
     Column {
-        Text(time, Modifier.opens(QuickApp.CLOCK, viewModel), color = Color.White, fontSize = 72.sp, lineHeight = 76.sp, letterSpacing = (-0.03).em, fontWeight = FontWeight.Light, maxLines = 1, style = shadow)
+        Text(time, Modifier.opens(QuickApp.CLOCK, viewModel).homeActions(viewModel), color = Color.White, fontSize = 72.sp, lineHeight = 76.sp, letterSpacing = (-0.03).em, fontWeight = FontWeight.Light, maxLines = 1, style = shadow)
         FlowRow(itemVerticalAlignment = Alignment.CenterVertically) {
             Text(if (weather == null) date else "$date, ", Modifier.opens(QuickApp.CALENDAR, viewModel).padding(vertical = 10.dp), fontSize = 16.sp, lineHeight = 21.sp, style = shadow)
             if (weather != null) {
@@ -136,6 +144,21 @@ private fun Clock(viewModel: LauncherViewModel, now: Long, weather: Weather?) {
             }
         }
     }
+}
+
+/** Les gestes de l'accueil, dans le menu d'actions de TalkBack : sans voir l'écran, on ne sait pas où balayer. */
+@Composable
+private fun Modifier.homeActions(viewModel: LauncherViewModel): Modifier {
+    fun action(name: String, run: () -> Unit) = CustomAccessibilityAction(name) {
+        run()
+        true
+    }
+    val actions = listOf(
+        action(stringResource(R.string.search)) { viewModel.show(Page.Search) },
+        action(stringResource(R.string.settings)) { viewModel.show(Page.Settings) },
+        action(stringResource(R.string.action_notifications)) { viewModel.openNotifications() },
+    )
+    return semantics { customActions = actions }
 }
 
 /** Les températures du jour, et la pluie si elle arrive. */
@@ -148,6 +171,15 @@ private fun Forecast(viewModel: LauncherViewModel, weather: Weather, now: Long) 
     }
     val line = listOfNotNull(day, rain).joinToString(", ").ifEmpty { return }
     Text(line.replaceFirstChar { it.uppercase() }, Modifier.opens(QuickApp.WEATHER, viewModel).padding(end = 12.dp, bottom = 10.dp), fontSize = 15.sp, lineHeight = 20.sp, style = onWallpaper())
+}
+
+/** Le prochain réveil, s'il sonne dans les vingt-quatre heures. */
+@Composable
+private fun NextAlarm(viewModel: LauncherViewModel, now: Long) {
+    val context = LocalContext.current
+    val time = remember(now) { context.getSystemService(AlarmManager::class.java).nextAlarmClock?.triggerTime } ?: return
+    if (time - now !in 0..24 * 3_600_000L) return
+    Text(stringResource(R.string.next_alarm, DateFormat.getTimeFormat(context).format(Date(time))), Modifier.opens(QuickApp.CLOCK, viewModel).padding(end = 12.dp, bottom = 10.dp), fontSize = 15.sp, lineHeight = 20.sp, style = onWallpaper())
 }
 
 /** Un toucher ouvre l'appli, un appui long permet d'en choisir une autre. */
