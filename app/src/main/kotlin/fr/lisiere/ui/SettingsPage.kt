@@ -73,6 +73,8 @@ fun SettingsPage(topic: SettingsTopic?, viewModel: LauncherViewModel, catalog: C
                 SettingsTopic.WEATHER -> WeatherSettings(viewModel, config)
                 SettingsTopic.DEPARTURE -> DepartureSettings(viewModel, catalog, config)
                 SettingsTopic.SCREEN_TIME -> ScreenTimeSettings(viewModel, catalog, config)
+                SettingsTopic.LIMITS -> LimitSettings(viewModel, catalog, config)
+                SettingsTopic.PROFILES -> Profiles(viewModel, config)
                 SettingsTopic.SEARCH -> SearchSettings(viewModel, config)
                 SettingsTopic.GESTURES -> GestureSettings(viewModel, catalog, config)
                 SettingsTopic.HIDDEN -> HiddenApps(viewModel, catalog, config)
@@ -105,6 +107,8 @@ private fun titleOf(topic: SettingsTopic) = when (topic) {
     SettingsTopic.WEATHER -> R.string.setting_weather
     SettingsTopic.DEPARTURE -> R.string.departure
     SettingsTopic.SCREEN_TIME -> R.string.setting_screen_time
+    SettingsTopic.LIMITS -> R.string.setting_limits
+    SettingsTopic.PROFILES -> R.string.profiles
     SettingsTopic.SEARCH -> R.string.search_topic
     SettingsTopic.GESTURES -> R.string.setting_gestures
     SettingsTopic.HIDDEN -> R.string.setting_hidden_apps
@@ -127,6 +131,7 @@ private fun Summary(viewModel: LauncherViewModel, catalog: Catalog, config: Laun
     fun listed(@StringRes none: Int, vararg parts: Pair<Boolean, Int>) = parts.filter { it.first }.map { stringResource(it.second) }.joinToString(", ").ifEmpty { stringResource(none) }.replaceFirstChar { it.uppercase() }
 
     if (!isDefault) SheetButton(stringResource(R.string.set_default), strong = true, onClick = onSetDefault)
+    Subtitle(R.string.group_home)
     SheetCard {
         Line(SettingsTopic.LOOK, R.drawable.ic_palette, "${stringResource(nameOf(config.background))}, ${stringResource(R.string.summary_font, nameOf(config.font))}")
         Line(
@@ -138,8 +143,7 @@ private fun Summary(viewModel: LauncherViewModel, catalog: Catalog, config: Laun
                 listed(R.string.summary_home, config.agenda to R.string.summary_agenda, config.messages to R.string.summary_messages, config.music to R.string.summary_music, config.widgets.isNotEmpty() to R.string.summary_widgets)
             },
         )
-    }
-    SheetCard {
+        Line(SettingsTopic.PROFILES, R.drawable.ic_star, config.profiles.joinToString { it.name }.ifEmpty { stringResource(R.string.profiles_none) })
         Line(
             SettingsTopic.WEATHER,
             R.drawable.ic_cloud,
@@ -154,12 +158,20 @@ private fun Summary(viewModel: LauncherViewModel, catalog: Catalog, config: Laun
             R.drawable.ic_navigation,
             listed(R.string.summary_departure, config.agenda to R.string.summary_events, config.homeAddress.isNotBlank() to R.string.place_home, config.workAddress.isNotBlank() to R.string.place_work),
         )
-        Line(SettingsTopic.SCREEN_TIME, R.drawable.ic_time, listed(R.string.lock_off, config.screenTime to R.string.summary_total, config.hasLimits to R.string.summary_limits, config.paused.isNotEmpty() to R.string.summary_paused))
+    }
+    Subtitle(R.string.group_time)
+    SheetCard {
+        Line(SettingsTopic.SCREEN_TIME, R.drawable.ic_time, stringResource(if (config.screenTime) R.string.summary_total else R.string.screen_time_summary))
+        Line(SettingsTopic.LIMITS, R.drawable.ic_limit, listed(R.string.weather_none, config.hasLimits to R.string.summary_limits, config.paused.isNotEmpty() to R.string.summary_paused))
         SheetRow(stringResource(R.string.focus), { viewModel.show(Sheet.Focus) }, if (config.focusUntil > System.currentTimeMillis()) stringResource(R.string.focus_until, clockTime(config.focusUntil)) else stringResource(R.string.focus_summary), mark = { TopicIcon(R.drawable.ic_focus) }) { Chevron() }
     }
+    Subtitle(R.string.group_use)
     SheetCard {
         Line(SettingsTopic.SEARCH, R.drawable.ic_search, stringResource(if (config.searchContacts) R.string.summary_search_contacts else R.string.summary_search))
-        Line(SettingsTopic.GESTURES, R.drawable.ic_touch, stringResource(if (config.railOnLeft) R.string.summary_rail_left else R.string.summary_rail_right))
+        Line(SettingsTopic.GESTURES, R.drawable.ic_touch, stringResource(R.string.gestures_summary))
+    }
+    Subtitle(R.string.group_app)
+    SheetCard {
         Line(
             SettingsTopic.HIDDEN,
             R.drawable.ic_hide,
@@ -172,9 +184,7 @@ private fun Summary(viewModel: LauncherViewModel, catalog: Catalog, config: Laun
             },
         )
         Line(SettingsTopic.BACKUP, R.drawable.ic_save, stringResource(R.string.summary_backup))
-    }
-    SheetCard {
-        SheetRow(stringResource(R.string.welcome_again), { viewModel.show(Page.Welcome) }) { Chevron() }
+        SheetRow(stringResource(R.string.welcome_again), { viewModel.show(Page.Welcome) }, mark = { TopicIcon(R.drawable.ic_info) }) { Chevron() }
     }
     val version = remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() }
     Hint(stringResource(R.string.version, version))
@@ -189,20 +199,20 @@ private fun TopicIcon(@DrawableRes icon: Int) {
 
 @Composable
 private fun ScreenTimeSettings(viewModel: LauncherViewModel, catalog: Catalog, config: LauncherConfig) {
+    UsageAccess(viewModel)
     SheetCard {
         Toggle(stringResource(R.string.show_screen_time), config.screenTime) { on -> viewModel.update { it.copy(screenTime = on) } }
     }
-    SheetCard {
-        SheetRow(stringResource(R.string.pause_seconds), { viewModel.show(Sheet.PauseSeconds) }) {
-            Text(stringResource(R.string.duration_seconds, config.pauseSeconds), fontSize = 15.sp, color = PanelSoft)
-            Chevron()
-        }
+    if (viewModel.screenTime.allowed()) ScreenTimeSheet(viewModel, catalog, config.lockHidden)
+}
+
+/** Les applis limitées ou à confirmer, puis ce qui vaut pour toutes les confirmations. */
+@Composable
+private fun LimitSettings(viewModel: LauncherViewModel, catalog: Catalog, config: LauncherConfig) {
+    if (config.hasLimits) {
+        UsageAccess(viewModel)
+        ServiceAccess()
     }
-    if (config.screenTime || config.hasLimits || config.paused.isNotEmpty()) UsageAccess(viewModel)
-    if (config.hasLimits) ServiceAccess()
-    if (viewModel.screenTime.allowed()) SheetCard { SheetRow(stringResource(R.string.screen_time_week), { viewModel.show(Sheet.ScreenTime) }) { Chevron() } }
-    PauseSlots(viewModel, config)
-    Subtitle(R.string.watched_apps)
     val watched = (config.limits.keys + config.sessions.keys + config.paused).mapNotNull(catalog::app).filter { !config.lockHidden || it.id !in config.hidden }.sortedBy { it.name.lowercase() }
     val folders = config.folders.filter { it.limit != null }
     if (watched.isNotEmpty() || folders.isNotEmpty()) {
@@ -221,16 +231,19 @@ private fun ScreenTimeSettings(viewModel: LauncherViewModel, catalog: Catalog, c
         }
     }
     Hint(stringResource(R.string.watched_hint))
+    SheetCard {
+        SheetRow(stringResource(R.string.pause_seconds), { viewModel.show(Sheet.PauseSeconds) }) {
+            Text(stringResource(R.string.duration_seconds, config.pauseSeconds), fontSize = 15.sp, color = PanelSoft)
+            Chevron()
+        }
+    }
+    PauseSlots(viewModel, config)
 }
 
 @Composable
 private fun GestureSettings(viewModel: LauncherViewModel, catalog: Catalog, config: LauncherConfig) {
     val context = LocalContext.current
     val lockActive by LockService.active.collectAsStateWithLifecycle()
-    SheetCard {
-        Choice(R.string.setting_rail, listOf(true to R.string.side_left, false to R.string.side_right).named(), config.railOnLeft) { value -> viewModel.update { it.copy(railOnLeft = value) } }
-        Toggle(stringResource(R.string.setting_status_bar), !config.statusBarHidden) { on -> viewModel.update { it.copy(statusBarHidden = !on) } }
-    }
     SheetCard {
         Toggle(stringResource(R.string.swipe_down), config.swipeDown) { on -> viewModel.update { it.copy(swipeDown = on) } }
         listOf(Side.LEFT to R.string.swipe_left, Side.RIGHT to R.string.swipe_right).forEach { (side, name) ->

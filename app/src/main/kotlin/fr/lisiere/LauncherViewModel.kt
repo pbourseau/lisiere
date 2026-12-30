@@ -76,7 +76,7 @@ sealed interface Page {
 }
 
 /** Les sujets du sommaire des réglages. */
-enum class SettingsTopic { LOOK, HOME, WEATHER, DEPARTURE, SCREEN_TIME, SEARCH, GESTURES, HIDDEN, BACKUP }
+enum class SettingsTopic { LOOK, HOME, PROFILES, WEATHER, DEPARTURE, SCREEN_TIME, LIMITS, SEARCH, GESTURES, HIDDEN, BACKUP }
 
 /** Ce qu'on veut faire en ouvrant une appli. */
 sealed interface Goal {
@@ -121,7 +121,7 @@ sealed interface Sheet {
     data class Messages(val app: String) : Sheet
 }
 
-private const val BACKUP_EVERY = 7 * 24 * 3_600_000L
+const val BACKUP_EVERY = 7 * 24 * 3_600_000L
 
 class LauncherViewModel(application: Application) : AndroidViewModel(application) {
     private val store = ConfigStore.of(application)
@@ -150,7 +150,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.Eagerly, Catalog(emptyList(), config.value))
 
-    var page by mutableStateOf(if (store.config.value.favorites == null) Page.Welcome else Page.Home)
+    /** La présentation du premier lancement ne se quitte que par ses boutons ; revue depuis les réglages, comme une autre page. */
+    private var firstRun = store.config.value.favorites == null
+
+    var page by mutableStateOf(if (firstRun) Page.Welcome else Page.Home)
         private set
     var sheet by mutableStateOf<Sheet?>(null)
         private set
@@ -200,6 +203,11 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         this.sheet = sheet
     }
 
+    fun endWelcome() {
+        firstRun = false
+        show(Page.Home)
+    }
+
     fun closeSheet() {
         sheet = null
     }
@@ -210,7 +218,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             when (page) {
                 is Page.Topic -> Page.Settings
                 Page.WidgetPicker -> beforePicker
-                Page.Welcome -> Page.Welcome
+                Page.Welcome -> if (firstRun) Page.Welcome else Page.Settings
                 else -> Page.Home
             },
         )
@@ -237,8 +245,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     fun open(app: String, goal: Goal = Goal.Open) {
         val config = store.config.value
         val name = packageOf(app)
-        // Android ne dit rien du temps passé dans le profil professionnel.
         if (name == getApplication<Application>().packageName) return launch(app)
+        // Android ne dit rien du temps passé dans le profil professionnel.
         val work = catalog.value.app(app)?.entry?.work == true
         val session = config.sessions[app]?.minutes?.takeIf { !work && LockService.isOver(name) }
         val asks = config.asksToOpen(app, LocalDateTime.now())
@@ -266,7 +274,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     /** Retour à l'accueil, voulu ou parce que le temps d'une appli est écoulé. [context] parle la langue choisie pour Lisière. */
     fun onHome(context: Context) {
-        if (page != Page.Welcome) show(Page.Home)
+        if (!firstRun) show(Page.Home)
         val ended = LockService.takeEnded() ?: return
         viewModelScope.launch {
             if (ended.close) {
@@ -454,7 +462,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     fun createFolder(name: String, app: String) {
         if (name.isBlank()) return
-        update { it.createFolder("folder:${UUID.randomUUID()}", name, app) }
+        val id = "folder:${UUID.randomUUID()}"
+        update { it.createFolder(id, name, app) }
+        store.update { it.showFolderEverywhere(id) }
+        sync()
         show(Page.Home)
     }
 

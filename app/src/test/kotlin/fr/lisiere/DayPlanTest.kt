@@ -82,6 +82,12 @@ class DayPlanTest {
     }
 
     @Test
+    fun `un dossier créé pendant un profil se retrouve à toute heure`() {
+        val config = LauncherConfig(favorites = listOf("x"), profiles = listOf(evening)).changeDuring("p") { it.createFolder("f", "F", "a") }.showFolderEverywhere("f")
+        assertEquals(listOf("x", "f") to listOf("f"), config.favorites to config.profiles.single().favorites)
+    }
+
+    @Test
     fun `une durée se reconnaît, pas un simple nombre ni un nom d'appli`() {
         val expected = mapOf("10 min" to 600, "1h30" to 5400, "2 h" to 7200, "45s" to 45, "minuteur 5 minutes" to 300, "10" to null, "0 min" to null, "25 h" to null, "s" to null, "10x4" to null)
         assertEquals(expected, expected.mapValues { timerIn(it.key) })

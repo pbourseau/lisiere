@@ -104,6 +104,10 @@ fun LookSettings(viewModel: LauncherViewModel, catalog: Catalog, config: Launche
         Choice(null, listOf(PanelLook.LIGHT to R.string.panels_light, PanelLook.DARK to R.string.panels_dark, PanelLook.SYSTEM to R.string.panels_system).named(), config.panels) { value -> viewModel.update { it.copy(panels = value) } }
         if (Build.VERSION.SDK_INT >= 31) Toggle(stringResource(R.string.wallpaper_colors), config.wallpaperColors) { on -> viewModel.update { it.copy(wallpaperColors = on) } }
     }
+    SheetCard {
+        Choice(R.string.setting_rail, listOf(true to R.string.side_left, false to R.string.side_right).named(), config.railOnLeft) { value -> viewModel.update { it.copy(railOnLeft = value) } }
+        Toggle(stringResource(R.string.setting_status_bar), !config.statusBarHidden) { on -> viewModel.update { it.copy(statusBarHidden = !on) } }
+    }
     if (config.icons != IconStyle.COLOR) return
     val packs by produceState<List<IconPackInfo>?>(null, catalog) { value = withContext(Dispatchers.IO) { IconPack.installed(context) } }
     val found = packs ?: return

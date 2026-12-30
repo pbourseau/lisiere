@@ -73,7 +73,6 @@ fun HomeSettings(viewModel: LauncherViewModel, config: LauncherConfig) {
         SheetRow(stringResource(R.string.widget_add), { viewModel.show(Page.WidgetPicker) }) { Chevron() }
     }
     Hint(stringResource(R.string.widgets_hint))
-    Profiles(viewModel, config)
 }
 
 @Composable

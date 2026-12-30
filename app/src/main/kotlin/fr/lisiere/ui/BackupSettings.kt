@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import fr.lisiere.BACKUP_EVERY
 import fr.lisiere.LauncherViewModel
 import fr.lisiere.R
 import fr.lisiere.config.LauncherConfig
@@ -64,7 +65,10 @@ fun BackupSettings(viewModel: LauncherViewModel, config: LauncherConfig) {
     }
     if (config.backupFolder != null) {
         val last = config.backupAt
-        if (last > 0) Hint(stringResource(R.string.backup_last, DateFormat.getLongDateFormat(context).format(Date(last)))) else Hint(stringResource(R.string.backup_waiting), PanelAlert)
+        // Un jour de marge : elle attend le prochain passage par l'accueil.
+        val late = System.currentTimeMillis() - last > BACKUP_EVERY + 24 * 3_600_000L
+        if (last > 0) Hint(stringResource(R.string.backup_last, DateFormat.getLongDateFormat(context).format(Date(last))))
+        if (late) Hint(stringResource(R.string.backup_waiting), PanelAlert)
     }
 }
 

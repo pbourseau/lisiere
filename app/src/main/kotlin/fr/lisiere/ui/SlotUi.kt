@@ -146,7 +146,6 @@ fun PauseSlots(viewModel: LauncherViewModel, config: LauncherConfig) {
 
 @Composable
 fun Profiles(viewModel: LauncherViewModel, config: LauncherConfig) {
-    Subtitle(R.string.profiles)
     SheetCard {
         config.profiles.forEach { profile -> SheetRow(profile.name, { viewModel.show(Sheet.ProfileMenu(profile.id)) }, textOf(profile.slot)) { Chevron() } }
         SheetRow(stringResource(R.string.profile_add), { viewModel.show(Sheet.ProfileMenu(null)) }) { Chevron() }

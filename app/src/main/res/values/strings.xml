@@ -50,7 +50,7 @@
     <string name="back">Back</string>
     <string name="version">Lisière %s</string>
     <string name="setting_look">Appearance</string>
-    <string name="setting_gestures">Gestures and display</string>
+    <string name="setting_gestures">Gestures</string>
     <string name="summary_home">Nothing besides apps</string>
     <string name="summary_departure">Opens the navigation app</string>
     <string name="summary_font">%s font</string>
@@ -61,11 +61,9 @@
     <string name="summary_widgets">widgets</string>
     <string name="summary_city">Choose a city</string>
     <string name="summary_events">upcoming events</string>
-    <string name="summary_total">daily total</string>
+    <string name="summary_total">Daily total on home</string>
     <string name="summary_limits">limits</string>
     <string name="summary_paused">confirmations</string>
-    <string name="summary_rail_right">Alphabet on the right</string>
-    <string name="summary_rail_left">Alphabet on the left</string>
     <string name="summary_search">Apps, sums, web</string>
     <string name="summary_search_contacts">Apps, contacts, sums, web</string>
     <string name="swipe_down">Swipe down: notifications</string>
@@ -74,7 +72,6 @@
     <string name="swipe_nothing">Nothing</string>
     <string name="notifications_failed">Notifications can’t be opened</string>
     <string name="summary_backup">Save or restore your settings</string>
-    <string name="watched_apps">Watched apps</string>
     <string name="watched_limit">%s a day</string>
     <string name="watched_paused">Confirmation</string>
     <string name="watched_hint">To limit an app or ask for confirmation, long-press it.</string>
@@ -228,7 +225,6 @@
     <string name="backup_invalid">This file is not a Lisière backup</string>
     <string name="backup_failed">The file can’t be accessed</string>
 
-    <string name="lock_off">Off</string>
     <string name="lock_explanation">For this, Android requires turning on Lisière’s accessibility service. It reads nothing of what is displayed.</string>
     <string name="setting_hidden_apps">Hidden apps</string>
     <string name="hidden_apps_none">To hide an app, long-press it.</string>
@@ -243,7 +239,6 @@
     <string name="screen_time_no_average">The average will show up tomorrow.</string>
     <string name="screen_time_nothing">Nothing over a minute that day.</string>
     <string name="screen_time_hint">Tap an app to see its week.</string>
-    <string name="screen_time_week">Last seven days</string>
     <string name="next_alarm">Alarm at %s</string>
     <string name="show_alarm">Next alarm</string>
     <string name="shortcut_place">Put on home</string>
@@ -324,4 +319,12 @@
     <string name="welcome_hold_home_text">Open the settings.</string>
     <string name="welcome_access">Permissions</string>
     <string name="welcome_access_text">All optional. You can give them later, and nothing leaves the phone.</string>
+    <string name="group_home">Home</string>
+    <string name="group_time">My time</string>
+    <string name="group_use">In use</string>
+    <string name="group_app">Lisière</string>
+    <string name="setting_limits">Limits and confirmations</string>
+    <string name="screen_time_summary">Today and the last seven days</string>
+    <string name="profiles_none">The same all day</string>
+    <string name="gestures_summary">Swipes and double-tap</string>
 </resources>

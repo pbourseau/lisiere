@@ -26,7 +26,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import fr.lisiere.LauncherViewModel
-import fr.lisiere.Page
 import fr.lisiere.R
 import fr.lisiere.apps.Catalog
 import fr.lisiere.config.LauncherConfig
@@ -48,8 +47,8 @@ fun WelcomePage(viewModel: LauncherViewModel, catalog: Catalog, config: Launcher
                     }
                 }
             }
-            SheetButton(stringResource(if (step < 2) R.string.welcome_next else R.string.welcome_done), strong = true) { if (step < 2) step++ else viewModel.show(Page.Home) }
-            if (step < 2) SheetButton(stringResource(R.string.welcome_skip)) { viewModel.show(Page.Home) }
+            SheetButton(stringResource(if (step < 2) R.string.welcome_next else R.string.welcome_done), strong = true) { if (step < 2) step++ else viewModel.endWelcome() }
+            if (step < 2) SheetButton(stringResource(R.string.welcome_skip)) { viewModel.endWelcome() }
         }
     }
 }

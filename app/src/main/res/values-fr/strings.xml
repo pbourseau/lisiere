@@ -49,7 +49,7 @@
     <string name="back">Retour</string>
     <string name="version">Lisière %s</string>
     <string name="setting_look">Apparence</string>
-    <string name="setting_gestures">Gestes et affichage</string>
+    <string name="setting_gestures">Gestes</string>
     <string name="summary_home">Rien de plus que les applis</string>
     <string name="summary_departure">Ouvre l’appli de navigation</string>
     <string name="summary_font">police %s</string>
@@ -60,11 +60,9 @@
     <string name="summary_widgets">widgets</string>
     <string name="summary_city">Ville à choisir</string>
     <string name="summary_events">rendez-vous proches</string>
-    <string name="summary_total">total du jour</string>
+    <string name="summary_total">Total du jour sur l’accueil</string>
     <string name="summary_limits">limites</string>
     <string name="summary_paused">confirmations</string>
-    <string name="summary_rail_right">Alphabet à droite</string>
-    <string name="summary_rail_left">Alphabet à gauche</string>
     <string name="summary_search">Applis, calculs, web</string>
     <string name="summary_search_contacts">Applis, contacts, calculs, web</string>
     <string name="swipe_down">Balayer vers le bas : notifications</string>
@@ -73,7 +71,6 @@
     <string name="swipe_nothing">Rien</string>
     <string name="notifications_failed">Impossible d’ouvrir les notifications</string>
     <string name="summary_backup">Enregistrer ou restaurer les réglages</string>
-    <string name="watched_apps">Applis surveillées</string>
     <string name="watched_limit">%s par jour</string>
     <string name="watched_paused">Confirmation</string>
     <string name="watched_hint">Pour limiter une appli ou demander confirmation, fais un appui long dessus.</string>
@@ -227,7 +224,6 @@
     <string name="backup_invalid">Ce fichier n’est pas une sauvegarde de Lisière</string>
     <string name="backup_failed">Impossible d’accéder au fichier</string>
 
-    <string name="lock_off">Inactif</string>
     <string name="lock_explanation">Android demande pour cela d’activer le service d’accessibilité de Lisière. Il ne lit rien de ce qui est affiché.</string>
     <string name="setting_hidden_apps">Applis masquées</string>
     <string name="hidden_apps_none">Pour masquer une appli, fais un appui long dessus.</string>
@@ -242,7 +238,6 @@
     <string name="screen_time_no_average">La moyenne s’affichera dès demain.</string>
     <string name="screen_time_nothing">Rien de plus d’une minute ce jour-là.</string>
     <string name="screen_time_hint">Touche une appli pour voir sa semaine.</string>
-    <string name="screen_time_week">Les sept derniers jours</string>
     <string name="next_alarm">Réveil à %s</string>
     <string name="show_alarm">Prochain réveil</string>
     <string name="shortcut_place">Mettre sur l’accueil</string>
@@ -323,4 +318,12 @@
     <string name="welcome_hold_home_text">Ouvre les réglages.</string>
     <string name="welcome_access">Les autorisations</string>
     <string name="welcome_access_text">Toutes facultatives. Tu peux les donner plus tard, et rien ne quitte le téléphone.</string>
+    <string name="group_home">Accueil</string>
+    <string name="group_time">Mon temps</string>
+    <string name="group_use">À l’usage</string>
+    <string name="group_app">Lisière</string>
+    <string name="setting_limits">Limites et confirmations</string>
+    <string name="screen_time_summary">Aujourd’hui et les sept derniers jours</string>
+    <string name="profiles_none">Les mêmes toute la journée</string>
+    <string name="gestures_summary">Balayages et double tap</string>
 </resources>

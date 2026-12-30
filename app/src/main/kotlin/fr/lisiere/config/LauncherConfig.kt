@@ -252,6 +252,12 @@ data class LauncherConfig(
         return takeOut(app).copy(favorites = placed).let { it.copy(folders = it.folders + Folder(folderId, name.trim(), listOf(app))) }
     }
 
+    /** Un dossier ne se trouve que sur l'accueil : il doit figurer aussi parmi les favoris des autres moments. */
+    fun showFolderEverywhere(id: String): LauncherConfig {
+        fun with(current: List<String>) = if (id in current) current else current + id
+        return copy(favorites = with(favorites.orEmpty()), profiles = profiles.map { it.copy(favorites = with(it.favorites)) })
+    }
+
     /** Une appli n'est que dans un dossier à la fois, et quitte les favoris en y entrant. */
     fun putInFolder(folderId: String, app: String): LauncherConfig = takeOut(app)
         .updateFolder(folderId) { it.copy(apps = it.apps + app) }
