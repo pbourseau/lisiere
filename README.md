@@ -10,6 +10,8 @@ alphabet à parcourir du pouce.
 - **Favoris et dossiers** sur l'accueil, dans l'ordre de ton choix.
 - **Appui long sur une appli** : la renommer, la masquer, la ranger, ou demander confirmation avant
   de l'ouvrir.
+- **Messages** : le dernier reçu s'affiche sous l'appli, et tu peux y répondre sans l'ouvrir.
+- **Agenda, musique et météo** sous l'horloge, chacun activable séparément.
 - **Personnalisation** : icônes en couleur, discrètes ou absentes, police, taille du texte, fond,
   côté de l'alphabet, barre d'état.
 - **Double tap** sur le fond pour éteindre l'écran (facultatif).
@@ -18,12 +20,19 @@ Les réglages s'ouvrent par un appui long sur le fond, ou en touchant « Lisièr
 
 ## Vie privée
 
-L'appli n'a pas l'accès à Internet. Le service d'accessibilité, facultatif, ne sert qu'à éteindre
-l'écran : il n'écoute aucun événement et ne lit pas ce qui est affiché.
+Aucun compte, aucune statistique, aucun serveur à nous. Chaque accès est facultatif :
+
+- **Internet** : seulement pour la météo, désactivée au départ. L'appli contacte
+  [Open-Meteo](https://open-meteo.com/) avec les coordonnées de la ville choisie, ou ta position
+  approximative, arrondies au kilomètre.
+- **Notifications** : lues en mémoire pour montrer les messages et la musique, jamais enregistrées ni
+  envoyées.
+- **Agenda** : lu sur le téléphone, pour les rendez-vous d'aujourd'hui et de demain.
+- **Accessibilité** : ne sert qu'à éteindre l'écran. Le service n'écoute aucun événement et ne lit pas
+  ce qui est affiché.
 
 ## À venir
 
-- Agenda, musique, notifications avec réponse directe, météo (elle demandera l'accès à Internet).
 - Widgets, packs d'icônes, temps d'écran, sauvegarde des réglages.
 
 ## Compiler
@@ -42,4 +51,5 @@ Fonctionne à partir d'Android 10.
 ## Licence
 
 [GPL-3.0](LICENSE). Les polices Figtree, Fraunces et Space Mono sont sous
-[SIL Open Font License](licenses/).
+[SIL Open Font License](licenses/). Les données météo viennent
+d'[Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0).

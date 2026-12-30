@@ -44,14 +44,14 @@ import fr.lisiere.config.LauncherFont
 import fr.lisiere.config.TextSize
 import fr.lisiere.system.LockService
 
-private val button = Color(0xFF2B3038)
+val SettingsButton = Color(0xFF2B3038)
 
 @Composable
 fun SettingsPage(viewModel: LauncherViewModel, catalog: Catalog, config: LauncherConfig, isDefault: Boolean, onSetDefault: () -> Unit) {
     val context = LocalContext.current
     val lockActive by LockService.active.collectAsStateWithLifecycle()
     Column(
-        Modifier.fillMaxSize().background(SettingsGround).verticalScroll(rememberScrollState()).safeDrawingPadding().padding(24.dp),
+        Modifier.fillMaxSize().background(SettingsGround).safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(26.dp),
     ) {
         Text(stringResource(R.string.settings), fontSize = 34.sp, fontWeight = FontWeight.Light)
@@ -90,12 +90,14 @@ fun SettingsPage(viewModel: LauncherViewModel, catalog: Catalog, config: Launche
             viewModel.update { it.copy(statusBarHidden = value) }
         }
 
+        HomeInfoSettings(viewModel, config)
+
         Section(R.string.setting_lock) {
             if (lockActive) {
                 Text(stringResource(R.string.lock_on), fontSize = 16.sp)
             } else {
                 Text(stringResource(R.string.lock_explanation), fontSize = 15.sp, lineHeight = 21.sp)
-                PillButton(stringResource(R.string.lock_enable), button, Color.White) { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+                PillButton(stringResource(R.string.lock_enable), SettingsButton, Color.White) { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
             }
         }
 
@@ -104,7 +106,7 @@ fun SettingsPage(viewModel: LauncherViewModel, catalog: Catalog, config: Launche
             catalog.hidden.forEach { app ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(nameOf(app), Modifier.weight(1f), fontSize = 17.sp)
-                    PillButton(stringResource(R.string.show_again), button, Color.White) { viewModel.update { it.show(app.id) } }
+                    PillButton(stringResource(R.string.show_again), SettingsButton, Color.White) { viewModel.update { it.show(app.id) } }
                 }
             }
         }
@@ -112,10 +114,10 @@ fun SettingsPage(viewModel: LauncherViewModel, catalog: Catalog, config: Launche
 }
 
 @Composable
-private fun <T> List<Pair<T, Int>>.named(): List<Pair<T, String>> = map { (value, name) -> value to stringResource(name) }
+fun <T> List<Pair<T, Int>>.named(): List<Pair<T, String>> = map { (value, name) -> value to stringResource(name) }
 
 @Composable
-private fun Section(@StringRes title: Int, content: @Composable () -> Unit) {
+fun Section(@StringRes title: Int, content: @Composable () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(stringResource(title), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
         content()
@@ -123,7 +125,7 @@ private fun Section(@StringRes title: Int, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun <T> Choice(@StringRes title: Int, options: List<Pair<T, String>>, selected: T, familyOf: (T) -> FontFamily? = { null }, onSelect: (T) -> Unit) {
+fun <T> Choice(@StringRes title: Int, options: List<Pair<T, String>>, selected: T, familyOf: (T) -> FontFamily? = { null }, onSelect: (T) -> Unit) {
     Section(title) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             options.forEach { (value, name) ->

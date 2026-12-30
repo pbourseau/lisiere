@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,12 +48,14 @@ import fr.lisiere.Page
 import fr.lisiere.apps.Catalog
 import fr.lisiere.config.Background
 import fr.lisiere.config.LauncherConfig
+import fr.lisiere.info.LocalMessages
+import fr.lisiere.info.Messages
+import fr.lisiere.system.NotificationService
 
 @Composable
 fun LauncherScreen(viewModel: LauncherViewModel) {
     val config by viewModel.config.collectAsStateWithLifecycle()
     val catalog by viewModel.catalog.collectAsStateWithLifecycle()
-    val page = viewModel.page
 
     val roles = LocalContext.current.getSystemService(RoleManager::class.java)
     var isDefault by remember { mutableStateOf(roles.isRoleHeld(RoleManager.ROLE_HOME)) }
@@ -64,44 +67,53 @@ fun LauncherScreen(viewModel: LauncherViewModel) {
     // Toujours actif : le geste retour ne doit jamais fermer l'accueil.
     BackHandler { viewModel.back() }
 
-    LauncherTheme(config) {
-        Box(Modifier.fillMaxSize()) {
-            Landscape(config.background, Modifier.fillMaxSize())
-            // Le fond s'assombrit derrière une liste, et un peu tout le temps s'il vient du téléphone.
-            val resting = if (config.background == Background.PHONE) 0.2f else 0f
-            val veil by animateFloatAsState(if (page == Page.Home) resting else 0.6f, label = "voile")
-            Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black, alpha = veil) }.homeGestures(viewModel))
+    val received by NotificationService.messages.collectAsStateWithLifecycle()
+    val messages = remember(received, config.messages) { Messages(if (config.messages) received else emptyList()) }
 
-            if (page == Page.Settings) {
-                SettingsPage(viewModel, catalog, config, isDefault, setDefault)
-            } else {
-                Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))) {
-                    val sides = if (config.railOnLeft) Modifier.padding(start = 52.dp, end = 24.dp) else Modifier.padding(start = 24.dp, end = 52.dp)
-                    Box(sides.padding(top = 20.dp, bottom = 12.dp)) {
-                        when (page) {
-                            is Page.Letter -> LetterPage(page.letter, viewModel, catalog, config)
-                            Page.Search -> SearchPage(viewModel, catalog, config)
-                            else -> HomePage(viewModel, catalog, config, isDefault, setDefault)
-                        }
-                    }
-                    if (page != Page.Search) {
-                        val selected = if (page is Page.Letter) catalog.letters.indexOf(page.letter) + 1 else 0
-                        LetterRail(
-                            letters = catalog.letters,
-                            selected = selected,
-                            onLeft = config.railOnLeft,
-                            onSelect = { viewModel.show(if (it == 0) Page.Home else Page.Letter(catalog.letters[it - 1])) },
-                            modifier = Modifier
-                                .align(if (config.railOnLeft) Alignment.CenterStart else Alignment.CenterEnd)
-                                .padding(top = 130.dp, bottom = 20.dp)
-                                .width(44.dp)
-                                .fillMaxHeight(),
-                        )
+    LauncherTheme(config) {
+        CompositionLocalProvider(LocalMessages provides messages) { Layers(viewModel, catalog, config, isDefault, setDefault) }
+    }
+}
+
+@Composable
+private fun Layers(viewModel: LauncherViewModel, catalog: Catalog, config: LauncherConfig, isDefault: Boolean, setDefault: () -> Unit) {
+    val page = viewModel.page
+    Box(Modifier.fillMaxSize()) {
+        Landscape(config.background, Modifier.fillMaxSize())
+        // Le fond s'assombrit derrière une liste, et un peu tout le temps s'il vient du téléphone.
+        val resting = if (config.background == Background.PHONE) 0.2f else 0f
+        val veil by animateFloatAsState(if (page == Page.Home) resting else 0.6f, label = "voile")
+        Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black, alpha = veil) }.homeGestures(viewModel))
+
+        if (page == Page.Settings) {
+            SettingsPage(viewModel, catalog, config, isDefault, setDefault)
+        } else {
+            Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))) {
+                val sides = if (config.railOnLeft) Modifier.padding(start = 52.dp, end = 24.dp) else Modifier.padding(start = 24.dp, end = 52.dp)
+                Box(sides.padding(top = 20.dp, bottom = 12.dp)) {
+                    when (page) {
+                        is Page.Letter -> LetterPage(page.letter, viewModel, catalog, config)
+                        Page.Search -> SearchPage(viewModel, catalog, config)
+                        else -> HomePage(viewModel, catalog, config, isDefault, setDefault)
                     }
                 }
+                if (page != Page.Search) {
+                    val selected = if (page is Page.Letter) catalog.letters.indexOf(page.letter) + 1 else 0
+                    LetterRail(
+                        letters = catalog.letters,
+                        selected = selected,
+                        onLeft = config.railOnLeft,
+                        onSelect = { viewModel.show(if (it == 0) Page.Home else Page.Letter(catalog.letters[it - 1])) },
+                        modifier = Modifier
+                            .align(if (config.railOnLeft) Alignment.CenterStart else Alignment.CenterEnd)
+                            .padding(top = 130.dp, bottom = 20.dp)
+                            .width(44.dp)
+                            .fillMaxHeight(),
+                    )
+                }
             }
-            SheetLayer(viewModel, catalog, config)
         }
+        SheetLayer(viewModel, catalog, config)
     }
 }
 

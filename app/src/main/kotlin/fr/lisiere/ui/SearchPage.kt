@@ -100,7 +100,7 @@ private fun AppList(apps: List<ShownApp>, viewModel: LauncherViewModel, config: 
     LaunchedEffect(apps) { state.scrollToItem(0) }
     LazyColumn(Modifier.fillMaxSize(), state) {
         items(apps, key = { it.id }) { app ->
-            AppRow(app, config.icons, viewModel.repository, { onOpen(app) }, { viewModel.show(Sheet.AppMenu(app.id)) })
+            AppRow(app, config.icons, viewModel.repository, { onOpen(app) }, { viewModel.show(Sheet.AppMenu(app.id)) }, { viewModel.show(Sheet.Messages(app.id)) })
         }
     }
 }

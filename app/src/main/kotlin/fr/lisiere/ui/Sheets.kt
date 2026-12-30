@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,6 +50,8 @@ import fr.lisiere.apps.Catalog
 import fr.lisiere.apps.ShownApp
 import fr.lisiere.config.Folder
 import fr.lisiere.config.LauncherConfig
+import fr.lisiere.info.LocalMessages
+import fr.lisiere.system.NotificationService
 import kotlinx.coroutines.delay
 
 private const val PAUSE_SECONDS = 5
@@ -72,6 +75,7 @@ fun SheetContent(sheet: Sheet, viewModel: LauncherViewModel, catalog: Catalog, c
                 is Sheet.FolderChoice -> FolderChoice(sheet.app, viewModel, config)
                 is Sheet.FolderMenu -> config.folder(sheet.folder)?.let { FolderMenu(it, viewModel, catalog) }
                 is Sheet.FolderContent -> config.folder(sheet.folder)?.let { FolderContent(it, viewModel, catalog) }
+                is Sheet.Messages -> catalog.app(sheet.app)?.let { MessageList(it, viewModel) }
                 is Sheet.Pause -> catalog.app(sheet.app)?.let { Pause(it, viewModel) }
             }
         }
@@ -171,6 +175,33 @@ private fun Pause(app: ShownApp, viewModel: LauncherViewModel) {
 }
 
 @Composable
+private fun MessageList(app: ShownApp, viewModel: LauncherViewModel) {
+    val messages = LocalMessages.current.of(app.entry)
+    // Le dernier message a été effacé, ici ou dans le volet des notifications.
+    LaunchedEffect(messages.isEmpty()) { if (messages.isEmpty()) viewModel.closeSheet() }
+    Title(nameOf(app))
+    messages.forEach { message ->
+        key(message.key) {
+            Column(Modifier.padding(bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column {
+                    if (message.title.isNotBlank()) Text(message.title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    if (message.text.isNotBlank()) Text(message.text, fontSize = 16.sp, lineHeight = 22.sp, maxLines = 6, overflow = TextOverflow.Ellipsis)
+                }
+                if (message.canReply) {
+                    var answer by remember { mutableStateOf("") }
+                    InputBox(answer, { answer = it }, stringResource(R.string.reply_hint), ImeAction.Send) { viewModel.reply(message.key, answer) }
+                    if (answer.isNotBlank()) SheetButton(stringResource(R.string.reply), strong = true) { viewModel.reply(message.key, answer) }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SheetButton(stringResource(R.string.open), Modifier.weight(1f)) { viewModel.openMessage(message.key) }
+                    SheetButton(stringResource(R.string.dismiss), Modifier.weight(1f)) { NotificationService.dismiss(message.key) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun MoveButtons(id: String, viewModel: LauncherViewModel, catalog: Catalog) {
     val shown = catalog.home.map { it.id }
     val index = shown.indexOf(id)
@@ -189,24 +220,30 @@ private fun Title(text: String) {
 @Composable
 private fun NameField(initial: String, action: String, onDone: (String) -> Unit) {
     var name by remember(initial) { mutableStateOf(initial) }
-    BasicTextField(
-        value = name,
-        onValueChange = { name = it },
-        modifier = Modifier.fillMaxWidth(),
-        singleLine = true,
-        textStyle = LocalTextStyle.current.copy(fontSize = 16.sp),
-        cursorBrush = SolidColor(PanelInk),
-        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
-        keyboardActions = KeyboardActions(onDone = { onDone(name) }),
-        decorationBox = { field ->
-            Box(
-                Modifier.background(Color.White, RoundedCornerShape(14.dp)).border(1.dp, Color(0xFFB9B1AC), RoundedCornerShape(14.dp)).heightIn(min = 48.dp).padding(horizontal = 14.dp),
-                contentAlignment = Alignment.CenterStart,
-            ) { field() }
-        },
-    )
+    InputBox(name, { name = it }, stringResource(R.string.name), ImeAction.Done) { onDone(name) }
     // Rien à valider tant que le nom n'a pas changé.
     if (name != initial) SheetButton(action, strong = true) { onDone(name) }
+}
+
+@Composable
+fun InputBox(value: String, onChange: (String) -> Unit, hint: String, action: ImeAction, onAction: () -> Unit) {
+    val shape = RoundedCornerShape(14.dp)
+    BasicTextField(
+        value = value,
+        onValueChange = onChange,
+        modifier = Modifier.fillMaxWidth(),
+        singleLine = true,
+        textStyle = LocalTextStyle.current.copy(color = PanelInk, fontSize = 16.sp),
+        cursorBrush = SolidColor(PanelInk),
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = action),
+        keyboardActions = KeyboardActions { onAction() },
+        decorationBox = { field ->
+            Box(Modifier.background(Color.White, shape).border(1.dp, Color(0xFFB9B1AC), shape).heightIn(min = 48.dp).padding(horizontal = 14.dp), contentAlignment = Alignment.CenterStart) {
+                if (value.isEmpty()) Text(hint, color = PanelInk.copy(alpha = 0.65f), fontSize = 16.sp)
+                field()
+            }
+        },
+    )
 }
 
 @Composable

@@ -2,6 +2,7 @@ package fr.lisiere
 
 import android.app.Application
 import android.widget.Toast
+import androidx.annotation.StringRes
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -12,6 +13,9 @@ import fr.lisiere.apps.Catalog
 import fr.lisiere.config.ConfigStore
 import fr.lisiere.config.IconStyle
 import fr.lisiere.config.LauncherConfig
+import fr.lisiere.info.AgendaSource
+import fr.lisiere.info.WeatherSource
+import fr.lisiere.system.NotificationService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -40,11 +44,15 @@ sealed interface Sheet {
     data class FolderMenu(val folder: String) : Sheet
     data class FolderContent(val folder: String) : Sheet
     data class Pause(val app: String) : Sheet
+    data class Messages(val app: String) : Sheet
 }
 
 class LauncherViewModel(application: Application) : AndroidViewModel(application) {
     private val store = ConfigStore(application)
     val repository = AppRepository(application, viewModelScope)
+
+    val agenda = AgendaSource(application)
+    val weather = WeatherSource(application)
 
     val config: StateFlow<LauncherConfig> = store.config
     val catalog: StateFlow<Catalog> = combine(repository.apps.filterNotNull(), store.config, ::Catalog)
@@ -125,7 +133,29 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         show(Page.Home)
     }
 
-    private fun report(success: Boolean) {
-        if (!success) Toast.makeText(getApplication(), R.string.launch_failed, Toast.LENGTH_SHORT).show()
+    /** Hors de la portée de l'écran : quitter l'accueil ou changer de minute n'interrompt pas la requête. */
+    fun refreshWeather() {
+        viewModelScope.launch { weather.refresh(config.value) }
+    }
+
+    /** Ouvre le lecteur qui joue, en passant par la liste : il peut demander confirmation comme une autre appli. */
+    fun openPlayer(packageName: String) {
+        catalog.value.apps.firstOrNull { it.entry.packageName == packageName }?.let { open(it.id) }
+    }
+
+    fun openMessage(key: String) {
+        closeSheet()
+        report(NotificationService.open(key))
+    }
+
+    fun reply(key: String, text: String) {
+        if (text.isBlank()) return
+        val sent = NotificationService.reply(key, text.trim())
+        if (sent) closeSheet()
+        report(sent, R.string.reply_failed)
+    }
+
+    private fun report(success: Boolean, @StringRes failure: Int = R.string.launch_failed) {
+        if (!success) Toast.makeText(getApplication(), failure, Toast.LENGTH_SHORT).show()
     }
 }

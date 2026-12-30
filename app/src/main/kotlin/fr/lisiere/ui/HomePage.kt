@@ -1,6 +1,5 @@
 package fr.lisiere.ui
 
-import android.text.format.DateFormat
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Column
@@ -12,25 +11,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.repeatOnLifecycle
 import fr.lisiere.LauncherViewModel
 import fr.lisiere.Page
 import fr.lisiere.R
@@ -38,14 +25,14 @@ import fr.lisiere.Sheet
 import fr.lisiere.apps.Catalog
 import fr.lisiere.apps.HomeItem
 import fr.lisiere.config.LauncherConfig
+import fr.lisiere.info.LocalMessages
 import fr.lisiere.system.LockService
-import kotlinx.coroutines.delay
 
 @Composable
 fun HomePage(viewModel: LauncherViewModel, catalog: Catalog, config: LauncherConfig, isDefault: Boolean, onSetDefault: () -> Unit) {
     val scroll = rememberScrollState()
     Column(Modifier.fillMaxSize()) {
-        Clock()
+        HomeInfo(viewModel, config)
         if (!isDefault) {
             Spacer(Modifier.height(20.dp))
             PillButton(stringResource(R.string.set_default), Panel, PanelInk, onClick = onSetDefault)
@@ -56,12 +43,19 @@ fun HomePage(viewModel: LauncherViewModel, catalog: Catalog, config: LauncherCon
         Column(Modifier.verticalScroll(scroll, enabled = scroll.canScrollForward || scroll.canScrollBackward)) {
             catalog.home.forEach { item ->
                 when (item) {
-                    is HomeItem.App -> AppRow(item.app, config.icons, viewModel.repository, { viewModel.open(item.id) }, { viewModel.show(Sheet.AppMenu(item.id)) })
-                    is HomeItem.Group -> ItemRow(item.folder.name, config.icons, { viewModel.show(Sheet.FolderContent(item.id)) }, { viewModel.show(Sheet.FolderMenu(item.id)) }) { FolderIcon() }
+                    is HomeItem.App -> AppRow(item.app, config.icons, viewModel.repository, { viewModel.open(item.id) }, { viewModel.show(Sheet.AppMenu(item.id)) }, { viewModel.show(Sheet.Messages(item.id)) })
+                    is HomeItem.Group -> ItemRow(item.folder.name, config.icons, { viewModel.show(Sheet.FolderContent(item.id)) }, { viewModel.show(Sheet.FolderMenu(item.id)) }, detail = folderMessage(item, catalog)) { FolderIcon() }
                 }
             }
         }
     }
+}
+
+/** Le dernier message reçu par une appli du dossier, qu'on ne verrait pas sinon. */
+@Composable
+private fun folderMessage(group: HomeItem.Group, catalog: Catalog): String? {
+    val messages = LocalMessages.current
+    return catalog.inFolder(group.folder).mapNotNull { messages.of(it.entry).firstOrNull() }.maxByOrNull { it.time }?.line
 }
 
 /** Les gestes sur le fond : balayer vers le haut, double tap, appui long. */
@@ -84,28 +78,4 @@ fun Modifier.homeGestures(viewModel: LauncherViewModel): Modifier {
             }
         }
     }
-}
-
-@Composable
-private fun Clock() {
-    val context = LocalContext.current
-    val locale = LocalConfiguration.current.locales[0]
-    val lifecycle = LocalLifecycleOwner.current
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(lifecycle) {
-        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            while (true) {
-                now = System.currentTimeMillis()
-                delay(60_000 - now % 60_000)
-            }
-        }
-    }
-    val date = remember(now / 60_000, locale) {
-        DateFormat.format(DateFormat.getBestDateTimePattern(locale, "EEEEdMMMM"), now).toString().replaceFirstChar { it.titlecase(locale) }
-    }
-    val shadow = onWallpaper()
-    // Sans AM ni PM : la grande horloge n'en a pas la place.
-    val time = DateFormat.format(if (DateFormat.is24HourFormat(context)) "H:mm" else "h:mm", now).toString()
-    Text(time, color = Color.White, fontSize = 72.sp, lineHeight = 76.sp, letterSpacing = (-0.03).em, fontWeight = FontWeight.Light, maxLines = 1, style = shadow)
-    Text(date, fontSize = 16.sp, style = shadow)
 }

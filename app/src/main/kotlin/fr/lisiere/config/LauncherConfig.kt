@@ -11,6 +11,13 @@ enum class TextSize(val scale: Float) { SMALL(0.88f), NORMAL(1f), LARGE(1.18f) }
 /** Le fond de l'accueil : celui du téléphone, ou un paysage dessiné par Lisière. */
 enum class Background { PHONE, DUSK, LAGOON, NIGHT }
 
+/** Où prendre la météo. */
+enum class WeatherPlace { NONE, CITY, POSITION }
+
+/** Une ville trouvée par la recherche ; [region] la distingue de ses homonymes. */
+@Serializable
+data class City(val name: String, val region: String, val latitude: Double, val longitude: Double)
+
 @Serializable
 data class Folder(val id: String, val name: String, val apps: List<String> = emptyList())
 
@@ -30,6 +37,12 @@ data class LauncherConfig(
     val background: Background = Background.PHONE,
     val railOnLeft: Boolean = false,
     val statusBarHidden: Boolean = false,
+    val weather: WeatherPlace = WeatherPlace.NONE,
+    val city: City? = null,
+    val agenda: Boolean = false,
+    /** Ces deux-là attendent aussi l'accès aux notifications, donné dans les réglages d'Android. */
+    val messages: Boolean = true,
+    val music: Boolean = true,
 ) {
     fun folder(id: String): Folder? = folders.firstOrNull { it.id == id }
 

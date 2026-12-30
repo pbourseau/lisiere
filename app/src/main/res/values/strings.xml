@@ -59,6 +59,52 @@
     <string name="setting_status_bar">Barre d’état</string>
     <string name="visible">Visible</string>
     <string name="hidden">Masquée</string>
+    <string name="setting_weather">Météo</string>
+    <string name="weather_none">Aucune</string>
+    <string name="weather_city">Une ville</string>
+    <string name="weather_position">Ma position</string>
+    <string name="weather_credit">Données : Open-Meteo.com. Ta position n’est envoyée qu’à ce service, arrondie au kilomètre.</string>
+    <string name="city_search">Nom de la ville</string>
+    <string name="city_find">Chercher</string>
+    <string name="city_not_found">Aucune ville de ce nom</string>
+    <string name="city_failed">Pas de réponse, vérifie ta connexion</string>
+    <string name="setting_home">Sur l’accueil</string>
+    <string name="show_agenda">Prochains rendez-vous</string>
+    <string name="show_messages">Messages reçus</string>
+    <string name="show_music">Musique en cours</string>
+    <string name="notification_access">Les messages et la musique demandent l’accès aux notifications. Rien n’est enregistré ni envoyé.</string>
+    <string name="notification_access_open">Donner l’accès aux notifications</string>
+    <string name="permission_denied">Android a refusé l’autorisation. Tu peux l’accorder dans les infos de l’appli.</string>
+
+    <string name="date_weather">%1$s, %2$d° et %3$s</string>
+    <string name="sky_clear">soleil</string>
+    <string name="sky_clear_night">ciel clair</string>
+    <string name="sky_clouds">quelques nuages</string>
+    <string name="sky_overcast">ciel couvert</string>
+    <string name="sky_fog">brouillard</string>
+    <string name="sky_drizzle">bruine</string>
+    <string name="sky_rain">pluie</string>
+    <string name="sky_showers">averses</string>
+    <string name="sky_snow">neige</string>
+    <string name="sky_storm">orage</string>
+
+    <string name="event_untitled">Sans titre</string>
+    <string name="event_all_day">Toute la journée</string>
+    <string name="event_times">%1$s à %2$s</string>
+    <string name="event_tomorrow">Demain, %s</string>
+    <string name="event_all_day_tomorrow">Demain, toute la journée</string>
+
+    <string name="play">Lecture</string>
+    <string name="pause">Pause</string>
+    <string name="next">Morceau suivant</string>
+
+    <string name="messages_of">Voir les messages de %s</string>
+    <string name="reply">Répondre</string>
+    <string name="reply_hint">Ta réponse</string>
+    <string name="open">Ouvrir</string>
+    <string name="dismiss">Effacer</string>
+    <string name="reply_failed">Réponse non envoyée</string>
+
     <string name="setting_lock">Double tap pour éteindre l’écran</string>
     <string name="lock_on">Actif</string>
     <string name="lock_explanation">Android demande pour cela d’activer le service d’accessibilité de Lisière. Il ne lit rien de ce qui est affiché.</string>

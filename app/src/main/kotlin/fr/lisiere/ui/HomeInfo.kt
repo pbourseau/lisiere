@@ -1,0 +1,223 @@
+package fr.lisiere.ui
+
+import android.content.ContentUris
+import android.content.Context
+import android.content.Intent
+import android.os.SystemClock
+import android.provider.CalendarContract
+import android.text.format.DateFormat
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import fr.lisiere.LauncherViewModel
+import fr.lisiere.R
+import fr.lisiere.config.LauncherConfig
+import fr.lisiere.info.Event
+import fr.lisiere.info.Sky
+import fr.lisiere.info.Weather
+import fr.lisiere.info.WeatherSource
+import fr.lisiere.info.nextEvents
+import fr.lisiere.system.NotificationService
+import fr.lisiere.system.Track
+import kotlinx.coroutines.delay
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.util.Date
+
+/** Un lecteur en pause depuis plus longtemps n'intéresse plus. */
+private const val PAUSE_SHOWN = 10 * 60_000L
+
+/** L'heure, la météo, les prochains rendez-vous et la musique. */
+@Composable
+fun HomeInfo(viewModel: LauncherViewModel, config: LauncherConfig) {
+    val now = minuteTime()
+    val weather by viewModel.weather.weather.collectAsStateWithLifecycle()
+    val lifecycle = LocalLifecycleOwner.current
+    LaunchedEffect(lifecycle, config.weather, config.city, now) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { viewModel.refreshWeather() }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Clock(now, WeatherSource.usable(weather, config, now))
+        if (config.agenda) {
+            val events by viewModel.agenda.events.collectAsStateWithLifecycle(emptyList())
+            val local = LocalDateTime.ofInstant(Instant.ofEpochMilli(now), ZoneId.systemDefault())
+            nextEvents(events, local).forEach { EventCard(it, local) }
+        }
+        if (config.music) {
+            val track by NotificationService.track.collectAsStateWithLifecycle()
+            track?.takeIf { it.playing || SystemClock.elapsedRealtime() - it.since < PAUSE_SHOWN }?.let { MusicCard(it) { viewModel.openPlayer(it.packageName) } }
+        }
+    }
+}
+
+/** L'heure actuelle, mise à jour à chaque minute tant que l'écran est visible. */
+@Composable
+private fun minuteTime(): Long {
+    val lifecycle = LocalLifecycleOwner.current
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                now = System.currentTimeMillis()
+                delay(60_000 - now % 60_000)
+            }
+        }
+    }
+    return now
+}
+
+@Composable
+private fun Clock(now: Long, weather: Weather?) {
+    val context = LocalContext.current
+    val locale = LocalConfiguration.current.locales[0]
+    val date = remember(now / 60_000, locale) {
+        DateFormat.format(DateFormat.getBestDateTimePattern(locale, "EEEEdMMMM"), now).toString().replaceFirstChar { it.titlecase(locale) }
+    }
+    val shadow = onWallpaper()
+    // Sans AM ni PM : la grande horloge n'en a pas la place.
+    val time = DateFormat.format(if (DateFormat.is24HourFormat(context)) "H:mm" else "h:mm", now).toString()
+    Column {
+        Text(time, color = Color.White, fontSize = 72.sp, lineHeight = 76.sp, letterSpacing = (-0.03).em, fontWeight = FontWeight.Light, maxLines = 1, style = shadow)
+        Text(if (weather == null) date else stringResource(R.string.date_weather, date, weather.degrees, nameOf(weather)), fontSize = 16.sp, lineHeight = 21.sp, style = shadow)
+    }
+}
+
+@Composable
+private fun nameOf(weather: Weather): String = stringResource(
+    when (weather.sky) {
+        Sky.CLEAR -> if (weather.day) R.string.sky_clear else R.string.sky_clear_night
+        Sky.CLOUDS -> R.string.sky_clouds
+        Sky.OVERCAST -> R.string.sky_overcast
+        Sky.FOG -> R.string.sky_fog
+        Sky.DRIZZLE -> R.string.sky_drizzle
+        Sky.RAIN -> R.string.sky_rain
+        Sky.SHOWERS -> R.string.sky_showers
+        Sky.SNOW -> R.string.sky_snow
+        Sky.STORM -> R.string.sky_storm
+    },
+)
+
+@Composable
+private fun EventCard(event: Event, now: LocalDateTime) {
+    val context = LocalContext.current
+    val tomorrow = event.begin.toLocalDate() > now.toLocalDate()
+    val hours = when {
+        event.allDay && tomorrow -> stringResource(R.string.event_all_day_tomorrow)
+        event.allDay -> stringResource(R.string.event_all_day)
+        else -> stringResource(R.string.event_times, hour(context, event.begin), hour(context, event.end)).let { if (tomorrow) stringResource(R.string.event_tomorrow, it) else it }
+    }
+    InfoCard(event.title.ifBlank { stringResource(R.string.event_untitled) }, hours, { open(context, event) }) {
+        Box(Modifier.size(4.dp, 36.dp).background(Color(event.color).copy(alpha = 1f), CircleShape))
+    }
+}
+
+private fun hour(context: Context, time: LocalDateTime): String = DateFormat.getTimeFormat(context).format(Date.from(time.atZone(ZoneId.systemDefault()).toInstant()))
+
+private fun open(context: Context, event: Event) {
+    val zone = if (event.allDay) ZoneId.of("UTC") else ZoneId.systemDefault()
+    val intent = Intent(Intent.ACTION_VIEW, ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, event.id))
+        .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, event.begin.atZone(zone).toInstant().toEpochMilli())
+        .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, event.end.atZone(zone).toInstant().toEpochMilli())
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    // Rien à faire si aucune appli d'agenda n'est installée.
+    runCatching { context.startActivity(intent) }
+}
+
+@Composable
+private fun MusicCard(track: Track, onOpen: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(Modifier.weight(1f)) { InfoCard(track.title, track.artist, onOpen) }
+        RoundButton(stringResource(if (track.playing) R.string.pause else R.string.play), NotificationService::playPause) { if (track.playing) drawPause() else drawPlay(center.x - 5.dp.toPx()) }
+        RoundButton(stringResource(R.string.next), NotificationService::next) {
+            drawPlay(center.x - 7.dp.toPx())
+            drawRect(Color.White, Offset(center.x + 5.dp.toPx(), center.y - 7.dp.toPx()), Size(2.5.dp.toPx(), 14.dp.toPx()))
+        }
+    }
+}
+
+private fun DrawScope.drawPause() {
+    val bar = Size(3.5.dp.toPx(), 14.dp.toPx())
+    val top = center.y - bar.height / 2
+    drawRect(Color.White, Offset(center.x - 6.dp.toPx(), top), bar)
+    drawRect(Color.White, Offset(center.x + 2.5.dp.toPx(), top), bar)
+}
+
+private fun DrawScope.drawPlay(left: Float) {
+    val half = 7.dp.toPx()
+    val triangle = Path().apply {
+        moveTo(left, center.y - half)
+        lineTo(left + 12.dp.toPx(), center.y)
+        lineTo(left, center.y + half)
+        close()
+    }
+    drawPath(triangle, Color.White)
+}
+
+@Composable
+fun RoundButton(description: String, onClick: () -> Unit, draw: DrawScope.() -> Unit) {
+    Canvas(
+        Modifier
+            .size(46.dp)
+            .clip(CircleShape)
+            .background(Color(0x33FFFFFF))
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = description },
+        onDraw = draw,
+    )
+}
+
+@Composable
+private fun InfoCard(title: String, detail: String, onClick: () -> Unit, mark: @Composable () -> Unit = {}) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).heightIn(min = 46.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        mark()
+        Column {
+            val shadow = onWallpaper()
+            Text(title, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, style = shadow)
+            if (detail.isNotBlank()) Text(detail, fontSize = 14.sp, lineHeight = 19.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, style = shadow)
+        }
+    }
+}
