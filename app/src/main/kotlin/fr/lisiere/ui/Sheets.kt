@@ -127,14 +127,12 @@ private fun AppMenu(app: ShownApp, viewModel: LauncherViewModel, catalog: Catalo
     val favorite = app.id in config.favorites.orEmpty()
     SheetCard {
         if (favorite) MoveRow(app.id, viewModel, catalog)
-        Box(Modifier.padding(horizontal = 14.dp)) {
-            Toggle(stringResource(R.string.pause_enable), app.id in config.paused, onPanel = true) { viewModel.update { it.togglePause(app.id) } }
-        }
+        Toggle(stringResource(R.string.pause_enable), app.id in config.paused) { viewModel.update { it.togglePause(app.id) } }
         // Android ne donne pas le temps passé dans le profil professionnel.
         if (!app.entry.work) {
             SheetRow(stringResource(R.string.limit), onClick = { viewModel.show(Sheet.Limit(app.id)) }) {
-                Text(config.limits[app.id]?.let { durationOf(it) } ?: stringResource(R.string.limit_off), fontSize = 15.sp, color = PanelInk.copy(alpha = 0.7f))
-                Icon(painterResource(R.drawable.ic_chevron), null, Modifier.size(20.dp), tint = PanelInk.copy(alpha = 0.7f))
+                Text(config.limits[app.id]?.let { durationOf(it) } ?: stringResource(R.string.limit_off), fontSize = 15.sp, color = PanelSoft)
+                Chevron()
             }
         }
     }
@@ -300,9 +298,11 @@ private fun CalendarChoice(viewModel: LauncherViewModel, config: LauncherConfig)
     val calendars by produceState(emptyList<CalendarInfo>()) { value = viewModel.agenda.calendars() }
     val shown = config.calendars ?: calendars.filter { it.visible }.map { it.id }.toSet()
     Title(stringResource(R.string.calendars))
-    calendars.forEach { calendar ->
-        Toggle(calendar.name, calendar.id in shown, onPanel = true) { on ->
-            viewModel.update { it.copy(calendars = if (on) shown + calendar.id else shown - calendar.id) }
+    SheetCard {
+        calendars.forEach { calendar ->
+            Toggle(calendar.name, calendar.id in shown) { on ->
+                viewModel.update { it.copy(calendars = if (on) shown + calendar.id else shown - calendar.id) }
+            }
         }
     }
 }
@@ -348,7 +348,7 @@ private fun MoveRow(id: String, viewModel: LauncherViewModel, catalog: Catalog) 
     val index = shown.indexOf(id)
     SheetRow(stringResource(R.string.place)) {
         // Le panneau cache les favoris : sans ce rang, on déplacerait à l'aveugle.
-        Text(stringResource(R.string.place_rank, index + 1, shown.size), fontSize = 15.sp, color = PanelInk.copy(alpha = 0.7f))
+        Text(stringResource(R.string.place_rank, index + 1, shown.size), fontSize = 15.sp, color = PanelSoft)
         IconButton(R.drawable.ic_up, stringResource(R.string.move_up), enabled = index > 0) { viewModel.update { it.move(id, -1, shown) } }
         IconButton(R.drawable.ic_down, stringResource(R.string.move_down), enabled = index in 0 until shown.lastIndex) { viewModel.update { it.move(id, 1, shown) } }
     }

@@ -36,11 +36,37 @@
     <string name="folder_empty">Ce dossier est vide.</string>
     <string name="pause_enable">Confirmer avant d’ouvrir</string>
     <string name="hide">Masquer</string>
-    <string name="hide_done">Appli masquée. Tu la retrouveras en bas des réglages.</string>
+    <string name="hide_done">Appli masquée. Tu la retrouveras dans les réglages.</string>
     <string name="app_info">Infos sur l’appli</string>
     <string name="uninstall">Désinstaller</string>
 
     <string name="settings">Réglages</string>
+    <string name="back">Retour</string>
+    <string name="version">Lisière %s</string>
+    <string name="setting_look">Apparence</string>
+    <string name="setting_gestures">Gestes et affichage</string>
+    <string name="summary_home">Rien de plus que les applis</string>
+    <string name="summary_departure">Ouvre l’appli de navigation</string>
+    <string name="summary_font">police %s</string>
+    <string name="summary_notifications">Accès aux notifications à donner</string>
+    <string name="summary_agenda">rendez-vous</string>
+    <string name="summary_messages">messages</string>
+    <string name="summary_music">musique</string>
+    <string name="summary_widgets">widgets</string>
+    <string name="summary_city">Ville à choisir</string>
+    <string name="summary_events">rendez-vous proches</string>
+    <string name="summary_total">total du jour</string>
+    <string name="summary_limits">limites</string>
+    <string name="summary_paused">confirmations</string>
+    <string name="summary_rail_right">Alphabet à droite</string>
+    <string name="summary_rail_left">Alphabet à gauche</string>
+    <string name="summary_backup">Enregistrer ou restaurer les réglages</string>
+    <string name="watched_apps">Applis surveillées</string>
+    <string name="watched_limit">Limite de %s</string>
+    <string name="watched_paused">Confirmation</string>
+    <string name="watched_hint">Pour limiter une appli ou demander confirmation, fais un appui long dessus.</string>
+    <string name="departure_app">Appli de navigation</string>
+    <string name="departure_app_none">Au choix</string>
     <string name="setting_icons">Icônes</string>
     <string name="icons_color">Couleur</string>
     <string name="icons_mono">Discrètes</string>
@@ -52,16 +78,14 @@
     <string name="size_normal">Normale</string>
     <string name="size_large">Grande</string>
     <string name="setting_background">Fond</string>
-    <string name="background_phone">Celui du téléphone</string>
+    <string name="background_phone">Téléphone</string>
     <string name="background_dusk">Crépuscule</string>
     <string name="background_lagoon">Lagon</string>
     <string name="background_night">Nuit</string>
     <string name="setting_rail">Alphabet</string>
     <string name="side_right">À droite</string>
     <string name="side_left">À gauche</string>
-    <string name="setting_status_bar">Barre d’état</string>
-    <string name="visible">Visible</string>
-    <string name="hidden">Masquée</string>
+    <string name="setting_status_bar">Afficher la barre d’état</string>
     <string name="setting_weather">Météo</string>
     <string name="weather_none">Aucune</string>
     <string name="weather_city">Une ville</string>
@@ -147,7 +171,6 @@
     <string name="pause_used">Déjà %1$s aujourd’hui, %2$s.</string>
     <string name="pause_limit">Tu as dépassé ta limite de %s.</string>
 
-    <string name="setting_widgets">Widgets</string>
     <string name="widgets_hint">Ils s’empilent sur l’accueil : glisse de côté pour passer de l’un à l’autre, appui long pour les modifier.</string>
     <string name="widget_add">Ajouter un widget</string>
     <string name="widget_height">Hauteur</string>
@@ -172,9 +195,9 @@
 
     <string name="setting_lock">Double tap pour éteindre l’écran</string>
     <string name="lock_on">Actif</string>
+    <string name="lock_off">Inactif</string>
     <string name="lock_explanation">Android demande pour cela d’activer le service d’accessibilité de Lisière. Il ne lit rien de ce qui est affiché.</string>
-    <string name="lock_enable">Ouvrir les réglages d’accessibilité</string>
     <string name="setting_hidden_apps">Applis masquées</string>
-    <string name="hidden_apps_none">Aucune. Appui long sur une appli pour la masquer.</string>
+    <string name="hidden_apps_none">Pour masquer une appli, fais un appui long dessus.</string>
     <string name="show_again">Réafficher</string>
 </resources>

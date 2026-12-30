@@ -47,8 +47,12 @@ sealed interface Page {
     data class Letter(val letter: Char) : Page
     data object Search : Page
     data object Settings : Page
+    data class Topic(val topic: SettingsTopic) : Page
     data object WidgetPicker : Page
 }
+
+/** Les sujets du sommaire des réglages. */
+enum class SettingsTopic { LOOK, HOME, WEATHER, DEPARTURE, SCREEN_TIME, GESTURES, HIDDEN, BACKUP }
 
 /** Ce qu'on veut faire en ouvrant une appli. */
 sealed interface Goal {
@@ -125,8 +129,12 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     fun update(change: (LauncherConfig) -> LauncherConfig) = store.update(change)
 
+    /** D'où l'on a ouvert le choix d'un widget : l'accueil ou les réglages. */
+    private var beforePicker: Page = Page.Home
+
     fun show(page: Page) {
         sheet = null
+        if (page == Page.WidgetPicker) beforePicker = this.page
         this.page = page
     }
 
@@ -138,9 +146,15 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         sheet = null
     }
 
-    /** Ce que fait le geste retour : revenir au menu de l'appli, fermer le panneau, sinon revenir à l'accueil. */
+    /** Ce que fait le geste retour : revenir au menu de l'appli, fermer le panneau, sinon remonter vers l'accueil. */
     fun back() = when (val current = sheet) {
-        null -> show(Page.Home)
+        null -> show(
+            when (page) {
+                is Page.Topic -> Page.Settings
+                Page.WidgetPicker -> beforePicker
+                else -> Page.Home
+            },
+        )
         is Sheet.Limit -> show(Sheet.AppMenu(current.app))
         is Sheet.FolderChoice -> show(Sheet.AppMenu(current.app))
         else -> closeSheet()
@@ -148,7 +162,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     /** L'écran n'est plus visible : on retrouvera l'accueil, sauf au retour d'un réglage du téléphone. */
     fun onLeft() {
-        if (page != Page.Settings) show(Page.Home)
+        if (page != Page.Settings && page !is Page.Topic) show(Page.Home)
     }
 
     fun open(app: String, goal: Goal = Goal.Open) {

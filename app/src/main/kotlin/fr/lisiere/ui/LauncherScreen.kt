@@ -64,7 +64,8 @@ fun LauncherScreen(viewModel: LauncherViewModel) {
     val roleRequest = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {}
     val setDefault = { roleRequest.launch(roles.createRequestRoleIntent(RoleManager.ROLE_HOME)) }
 
-    StatusBar(hidden = config.statusBarHidden)
+    val page = viewModel.page
+    StatusBar(hidden = config.statusBarHidden, onLight = page == Page.Settings || page is Page.Topic || page == Page.WidgetPicker)
     // Toujours actif : le geste retour ne doit jamais fermer l'accueil.
     BackHandler { viewModel.back() }
 
@@ -86,10 +87,10 @@ private fun Layers(viewModel: LauncherViewModel, catalog: Catalog, config: Launc
         val veil by animateFloatAsState(if (page == Page.Home) resting else 0.6f, label = "voile")
         Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black, alpha = veil) }.homeGestures(viewModel))
 
-        if (page == Page.Settings) {
-            SettingsPage(viewModel, catalog, config, isDefault, setDefault)
+        if (page == Page.Settings || page is Page.Topic) {
+            SettingsPage((page as? Page.Topic)?.topic, viewModel, catalog, config, isDefault, setDefault)
         } else if (page == Page.WidgetPicker) {
-            WidgetPickerPage()
+            WidgetPickerPage(viewModel::back)
         } else {
             Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))) {
                 val sides = if (config.railOnLeft) Modifier.padding(start = 52.dp, end = 24.dp) else Modifier.padding(start = 24.dp, end = 52.dp)
@@ -147,11 +148,16 @@ private fun SheetLayer(viewModel: LauncherViewModel, catalog: Catalog, config: L
 }
 
 @Composable
-private fun StatusBar(hidden: Boolean) {
+private fun StatusBar(hidden: Boolean, onLight: Boolean) {
     val window = LocalActivity.current?.window ?: return
     LaunchedEffect(hidden) {
         val controller = WindowCompat.getInsetsController(window, window.decorView)
         controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         if (hidden) controller.hide(WindowInsetsCompat.Type.statusBars()) else controller.show(WindowInsetsCompat.Type.statusBars())
+    }
+    LaunchedEffect(onLight) {
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        controller.isAppearanceLightStatusBars = onLight
+        controller.isAppearanceLightNavigationBars = onLight
     }
 }

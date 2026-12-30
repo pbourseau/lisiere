@@ -22,6 +22,10 @@ import fr.lisiere.config.LauncherFont
 val Accent = Color(0xFFFFB09E)
 val Panel = Color(0xFFF6F1EE)
 val PanelInk = Color(0xFF1D2429)
+
+/** Pour les détails et les explications. */
+val PanelSoft = Color(0xFF59605F)
+val PanelAlert = Color(0xFFA33A22)
 val PanelButton = Color(0xFFE6DCD7)
 val PanelStrong = Color(0xFF16323F)
 val SettingsGround = Color(0xFF15181D)

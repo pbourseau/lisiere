@@ -10,16 +10,17 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -27,7 +28,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
@@ -38,50 +38,79 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import fr.lisiere.LauncherViewModel
+import fr.lisiere.Page
 import fr.lisiere.R
 import fr.lisiere.Sheet
+import fr.lisiere.apps.Catalog
 import fr.lisiere.config.City
 import fr.lisiere.config.LauncherConfig
+import fr.lisiere.config.QuickApp
 import fr.lisiere.config.WeatherPlace
 import fr.lisiere.system.NotificationService
 import kotlinx.coroutines.launch
 
 /** Ce que l'accueil montre en plus des applis, avec les autorisations que cela demande. */
 @Composable
-fun HomeInfoSettings(viewModel: LauncherViewModel, config: LauncherConfig) {
+fun HomeSettings(viewModel: LauncherViewModel, config: LauncherConfig) {
     val context = LocalContext.current
-    val askPosition = permissionAsker(Manifest.permission.ACCESS_COARSE_LOCATION) { viewModel.update { it.copy(weather = WeatherPlace.POSITION) } }
     val askAgenda = permissionAsker(Manifest.permission.READ_CALENDAR) { viewModel.update { it.copy(agenda = true) } }
+    SheetCard {
+        Toggle(stringResource(R.string.show_agenda), config.agenda) { on -> if (on) askAgenda.ask() else viewModel.update { it.copy(agenda = false) } }
+        if (config.agenda) SheetRow(stringResource(R.string.calendars_choose), { viewModel.show(Sheet.Calendars) }) { Chevron() }
+    }
+    if (askAgenda.denied) Denied()
+    SheetCard {
+        Toggle(stringResource(R.string.show_messages), config.messages) { on -> viewModel.update { it.copy(messages = on) } }
+        Toggle(stringResource(R.string.show_music), config.music) { on -> viewModel.update { it.copy(music = on) } }
+    }
+    if (!notificationsAllowed() && (config.messages || config.music)) {
+        Hint(stringResource(R.string.notification_access), PanelAlert)
+        SheetButton(stringResource(R.string.notification_access_open), strong = true) { openNotificationAccess(context) }
+    }
+    SheetCard {
+        SheetRow(stringResource(R.string.widget_add), { viewModel.show(Page.WidgetPicker) }) { Chevron() }
+    }
+    Hint(stringResource(R.string.widgets_hint))
+}
 
-    Choice(
-        R.string.setting_weather,
-        listOf(WeatherPlace.NONE to R.string.weather_none, WeatherPlace.CITY to R.string.weather_city, WeatherPlace.POSITION to R.string.weather_position).named(),
-        config.weather,
-    ) { place -> if (place == WeatherPlace.POSITION) askPosition.ask() else viewModel.update { it.copy(weather = place) } }
+@Composable
+fun WeatherSettings(viewModel: LauncherViewModel, config: LauncherConfig) {
+    val askPosition = permissionAsker(Manifest.permission.ACCESS_COARSE_LOCATION) { viewModel.update { it.copy(weather = WeatherPlace.POSITION) } }
+    SheetCard {
+        Choice(
+            null,
+            listOf(WeatherPlace.NONE to R.string.weather_none, WeatherPlace.CITY to R.string.weather_city, WeatherPlace.POSITION to R.string.weather_position).named(),
+            config.weather,
+        ) { place -> if (place == WeatherPlace.POSITION) askPosition.ask() else viewModel.update { it.copy(weather = place) } }
+    }
     if (askPosition.denied) Denied()
     if (config.weather == WeatherPlace.CITY) CityChoice(viewModel, config.city)
-    if (config.weather != WeatherPlace.NONE) Text(stringResource(R.string.weather_credit), fontSize = 14.sp, lineHeight = 19.sp)
+    Hint(stringResource(R.string.weather_credit))
+}
 
-    Section(R.string.departure) {
-        Text(stringResource(R.string.departure_text), fontSize = 14.sp, lineHeight = 19.sp)
+@Composable
+fun DepartureSettings(viewModel: LauncherViewModel, catalog: Catalog, config: LauncherConfig) {
+    Hint(stringResource(R.string.departure_text))
+    SheetCard {
         AddressField(R.string.place_home, config.homeAddress) { address -> viewModel.update { it.copy(homeAddress = address) } }
         AddressField(R.string.place_work, config.workAddress) { address -> viewModel.update { it.copy(workAddress = address) } }
     }
-
-    Section(R.string.setting_home) {
-        Toggle(stringResource(R.string.show_agenda), config.agenda) { on -> if (on) askAgenda.ask() else viewModel.update { it.copy(agenda = false) } }
-        if (askAgenda.denied) Denied()
-        if (config.agenda) PillButton(stringResource(R.string.calendars_choose), SettingsButton, Color.White) { viewModel.show(Sheet.Calendars) }
-        Toggle(stringResource(R.string.show_messages), config.messages) { on -> viewModel.update { it.copy(messages = on) } }
-        Toggle(stringResource(R.string.show_music), config.music) { on -> viewModel.update { it.copy(music = on) } }
-
-        var allowed by remember { mutableStateOf(NotificationService.allowed(context)) }
-        LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { allowed = NotificationService.allowed(context) }
-        if (!allowed && (config.messages || config.music)) {
-            Text(stringResource(R.string.notification_access), fontSize = 15.sp, lineHeight = 21.sp)
-            PillButton(stringResource(R.string.notification_access_open), SettingsButton, Color.White) { openNotificationAccess(context) }
+    SheetCard {
+        val app = config.quickApps[QuickApp.NAVIGATION]?.let(catalog::app)
+        SheetRow(stringResource(R.string.departure_app), { viewModel.show(Sheet.QuickChoice(QuickApp.NAVIGATION, goal = null)) }) {
+            Text(app?.name ?: stringResource(R.string.departure_app_none), fontSize = 15.sp, color = PanelSoft)
+            Chevron()
         }
     }
+}
+
+/** Suit l'accès aux notifications, qui se donne hors de Lisière. */
+@Composable
+fun notificationsAllowed(): Boolean {
+    val context = LocalContext.current
+    var allowed by remember { mutableStateOf(NotificationService.allowed(context)) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { allowed = NotificationService.allowed(context) }
+    return allowed
 }
 
 /** Enregistre au fil de la saisie : rien à valider. */
@@ -89,9 +118,7 @@ fun HomeInfoSettings(viewModel: LauncherViewModel, config: LauncherConfig) {
 private fun AddressField(name: Int, saved: String, onChange: (String) -> Unit) {
     val focus = LocalFocusManager.current
     var address by remember { mutableStateOf(saved) }
-    // Une sauvegarde restaurée remplace le texte affiché.
-    LaunchedEffect(saved) { if (saved != address.trim()) address = saved }
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(stringResource(name), fontSize = 17.sp)
         InputBox(
             address,
@@ -123,11 +150,9 @@ private fun permissionAsker(permission: String, onGranted: () -> Unit): Permissi
 @Composable
 private fun Denied() {
     val context = LocalContext.current
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(stringResource(R.string.permission_denied), fontSize = 15.sp, lineHeight = 21.sp, color = Accent)
-        PillButton(stringResource(R.string.app_info), SettingsButton, Color.White) {
-            context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
-        }
+    Hint(stringResource(R.string.permission_denied), PanelAlert)
+    SheetButton(stringResource(R.string.app_info)) {
+        context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
     }
 }
 
@@ -163,36 +188,34 @@ private fun CityChoice(viewModel: LauncherViewModel, city: City?) {
         }
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (city != null) Text("${city.name}, ${city.region}", fontSize = 17.sp)
-        InputBox(name, { name = it }, stringResource(R.string.city_search), ImeAction.Search, onAction = ::search)
-        if (name.isNotBlank() && found.isEmpty()) PillButton(stringResource(R.string.city_find), SettingsButton, Color.White, onClick = ::search)
-        problem?.let { Text(stringResource(it), fontSize = 15.sp, color = Accent) }
+    SheetCard {
+        if (city != null) SheetRow(city.name, detail = city.region, selected = true) { Check() }
+        Box(Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
+            InputBox(name, { name = it }, stringResource(R.string.city_search), ImeAction.Search, onAction = ::search)
+        }
         found.forEach { option ->
-            PillButton("${option.name}, ${option.region}", SettingsButton, Color.White, Modifier.fillMaxWidth()) {
+            SheetRow(option.name, {
                 viewModel.update { it.copy(city = option) }
                 name = ""
                 found = emptyList()
-            }
+            }, option.region)
         }
     }
+    if (name.isNotBlank() && found.isEmpty()) SheetButton(stringResource(R.string.city_find), strong = true, onClick = ::search)
+    problem?.let { Hint(stringResource(it), PanelAlert) }
 }
 
 @Composable
-fun Toggle(name: String, on: Boolean, onPanel: Boolean = false, onChange: (Boolean) -> Unit) {
+fun Toggle(name: String, on: Boolean, onChange: (Boolean) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().toggleable(on, role = Role.Switch, onValueChange = onChange).heightIn(min = 48.dp),
+        Modifier.fillMaxWidth().toggleable(on, role = Role.Switch, onValueChange = onChange).heightIn(min = 52.dp).padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(name, Modifier.weight(1f), fontSize = 17.sp)
+        Text(name, Modifier.weight(1f).padding(end = 12.dp), fontSize = 17.sp, lineHeight = 22.sp)
         Switch(
             on,
             onCheckedChange = null,
-            colors = if (onPanel) {
-                SwitchDefaults.colors(checkedTrackColor = PanelStrong, checkedThumbColor = Panel, uncheckedTrackColor = PanelButton, uncheckedThumbColor = PanelInk, uncheckedBorderColor = PanelInk)
-            } else {
-                SwitchDefaults.colors(checkedTrackColor = Panel, checkedThumbColor = PanelStrong)
-            },
+            colors = SwitchDefaults.colors(checkedTrackColor = PanelStrong, checkedThumbColor = Panel, uncheckedTrackColor = PanelButton, uncheckedThumbColor = PanelInk, uncheckedBorderColor = PanelInk),
         )
     }
 }

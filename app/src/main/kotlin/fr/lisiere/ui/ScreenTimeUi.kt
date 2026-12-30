@@ -20,7 +20,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -71,7 +70,7 @@ fun ScreenTimeSheet(viewModel: LauncherViewModel, catalog: Catalog) {
 fun LimitSheet(app: ShownApp, viewModel: LauncherViewModel, config: LauncherConfig) {
     Title(stringResource(R.string.limit_title, app.name))
     Text(stringResource(R.string.limit_text), fontSize = 15.sp)
-    UsageAccess(viewModel, PanelButton, PanelInk)
+    UsageAccess(viewModel)
     limits.chunked(3).forEach { line ->
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             line.forEach { minutes ->
@@ -90,13 +89,13 @@ fun LimitSheet(app: ShownApp, viewModel: LauncherViewModel, config: LauncherConf
 
 /** Demande l'accès au temps d'écran ; rien s'il est déjà donné. */
 @Composable
-fun UsageAccess(viewModel: LauncherViewModel, ground: Color, ink: Color) {
+fun UsageAccess(viewModel: LauncherViewModel) {
     val context = LocalContext.current
     var allowed by remember { mutableStateOf(viewModel.screenTime.allowed()) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { allowed = viewModel.screenTime.allowed() }
     if (allowed) return
-    Text(stringResource(R.string.usage_access), fontSize = 15.sp, lineHeight = 21.sp)
-    PillButton(stringResource(R.string.usage_access_open), ground, ink) { openUsageAccess(context) }
+    Hint(stringResource(R.string.usage_access), PanelAlert)
+    SheetButton(stringResource(R.string.usage_access_open)) { openUsageAccess(context) }
 }
 
 private fun openUsageAccess(context: Context) {

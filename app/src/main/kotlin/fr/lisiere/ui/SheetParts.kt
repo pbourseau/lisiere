@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
@@ -76,23 +77,35 @@ fun SheetCard(content: @Composable () -> Unit) {
 }
 
 @Composable
-fun SheetRow(name: String, onClick: (() -> Unit)? = null, detail: String? = null, mark: (@Composable () -> Unit)? = null, trailing: @Composable () -> Unit = {}) {
+fun SheetRow(name: String, onClick: (() -> Unit)? = null, detail: String? = null, selected: Boolean? = null, mark: (@Composable () -> Unit)? = null, trailing: @Composable () -> Unit = {}) {
     Row(
         Modifier
             .fillMaxWidth()
-            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
+            .then(
+                when {
+                    onClick == null -> Modifier
+                    selected != null -> Modifier.selectable(selected, role = Role.RadioButton, onClick = onClick)
+                    else -> Modifier.clickable(role = Role.Button, onClick = onClick)
+                },
+            )
             .heightIn(min = 52.dp)
-            .padding(horizontal = 14.dp, vertical = 4.dp),
+            .padding(horizontal = 14.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (mark != null) Box(Modifier.padding(end = 14.dp)) { mark() }
         Column(Modifier.weight(1f)) {
             Text(name, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (detail != null) Text(detail, fontSize = 14.sp, lineHeight = 19.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (detail != null) Text(detail, color = PanelSoft, fontSize = 14.sp, lineHeight = 19.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         trailing()
     }
 }
+
+@Composable
+fun Chevron() = Icon(painterResource(R.drawable.ic_chevron), null, Modifier.size(20.dp), tint = PanelSoft)
+
+@Composable
+fun Check() = Icon(painterResource(R.drawable.ic_check), null, Modifier.size(22.dp), tint = PanelStrong)
 
 /** Une action en icône, son nom dessous ; foncée quand elle est active. */
 @Composable

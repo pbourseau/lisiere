@@ -13,20 +13,18 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -37,7 +35,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -137,7 +134,7 @@ private class Offer(val info: AppWidgetProviderInfo, val name: String)
 
 /** Tous les widgets du téléphone, rangés par appli. */
 @Composable
-fun WidgetPickerPage() {
+fun WidgetPickerPage(onBack: () -> Unit) {
     val context = LocalContext.current
     val widgets = LocalWidgets.current
     val offers by produceState<List<Pair<String, List<Offer>>>>(emptyList()) {
@@ -148,11 +145,13 @@ fun WidgetPickerPage() {
                 .map { (app, infos) -> app to infos.map { Offer(it, it.loadLabel(packages).orEmpty()) }.sortedBy { it.name } }
         }
     }
-    LazyColumn(Modifier.fillMaxSize().background(SettingsGround).safeDrawingPadding().padding(horizontal = 24.dp)) {
-        item { Text(stringResource(R.string.widget_add), Modifier.padding(vertical = 24.dp), fontSize = 34.sp, lineHeight = 38.sp, fontWeight = FontWeight.Light) }
-        offers.forEach { (app, list) ->
-            item { Text(app, Modifier.padding(top = 18.dp, bottom = 4.dp), fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
-            items(list) { OfferRow(it) { widgets.add(it.info) } }
+    LightPage {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp)) {
+            item { PageTitle(stringResource(R.string.widget_add), onBack) }
+            offers.forEach { (app, list) ->
+                item { Text(app, Modifier.padding(start = 14.dp, top = 18.dp, bottom = 8.dp), fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
+                item { SheetCard { list.forEach { offer -> OfferRow(offer) { widgets.add(offer.info) } } } }
+            }
         }
     }
 }
@@ -164,7 +163,7 @@ private fun OfferRow(offer: Offer, onClick: () -> Unit) {
         value = withContext(Dispatchers.IO) { runCatching { (offer.info.loadPreviewImage(context, 0) ?: offer.info.loadIcon(context, 0))?.toPreview() }.getOrNull() }
     }
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick).heightIn(min = 84.dp).padding(vertical = 8.dp),
+        Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 84.dp).padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
@@ -172,7 +171,7 @@ private fun OfferRow(offer: Offer, onClick: () -> Unit) {
         Column {
             Text(offer.name, fontSize = 17.sp, lineHeight = 22.sp)
             val (columns, rows) = cellsOf(offer.info, LocalDensity.current.density)
-            Text(stringResource(R.string.widget_cells, columns, rows), fontSize = 14.sp, color = Color(0xFFB9C0CA))
+            Text(stringResource(R.string.widget_cells, columns, rows), fontSize = 14.sp, color = PanelSoft)
         }
     }
 }
