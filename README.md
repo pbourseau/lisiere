@@ -52,6 +52,14 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 
 Fonctionne à partir d'Android 10.
 
+L'APK est signé avec la clé décrite dans `~/.lisiere/signature.properties` (`storeFile`, `keyAlias`,
+`password`), ou à défaut avec la clé de debug de la machine.
+
+## Publier une version
+
+Changer `versionCode` et `versionName`, puis pousser un tag `v<versionName>` : GitHub compile, signe
+l'APK et le joint à la [publication](https://github.com/pbourseau/lisiere/releases).
+
 ## Licence
 
 [GPL-3.0](LICENSE). Les polices Figtree, Fraunces et Space Mono sont sous

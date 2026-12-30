@@ -1,0 +1,56 @@
+name: Publication
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Vérifier que le tag correspond à la version
+        run: |
+          version=$(sed -n 's/.*versionName = "\(.*\)"/\1/p' app/build.gradle.kts)
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Le tag $GITHUB_REF_NAME ne correspond pas à la version $version"
+            exit 1
+          fi
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+      # Pas de cache ici : l'APK publié ne dépend que du dépôt.
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-disabled: true
+      - name: Préparer la clé
+        env:
+          SIGNATURE_KEYSTORE: ${{ secrets.SIGNATURE_KEYSTORE }}
+          SIGNATURE_PASSWORD: ${{ secrets.SIGNATURE_PASSWORD }}
+        run: |
+          if [ -z "$SIGNATURE_KEYSTORE" ] || [ -z "$SIGNATURE_PASSWORD" ]; then
+            echo "::error::Secrets SIGNATURE_KEYSTORE et SIGNATURE_PASSWORD absents"
+            exit 1
+          fi
+          umask 077
+          printf %s "$SIGNATURE_KEYSTORE" | base64 -d > "$RUNNER_TEMP/lisiere.jks"
+          {
+            echo "storeFile=$RUNNER_TEMP/lisiere.jks"
+            echo "keyAlias=lisiere"
+            printf 'password=%s\n' "${SIGNATURE_PASSWORD//\\/\\\\}"
+          } > "$RUNNER_TEMP/signature.properties"
+      - name: Tests et compilation
+        env:
+          LISIERE_SIGNATURE: ${{ runner.temp }}/signature.properties
+        run: ./gradlew :app:testDebugUnitTest :app:assembleRelease
+      - name: Publier
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          apk="lisiere-$GITHUB_REF_NAME.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$apk"
+          gh release create "$GITHUB_REF_NAME" "$apk" --title "Lisière $GITHUB_REF_NAME" --generate-notes

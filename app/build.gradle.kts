@@ -1,7 +1,16 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
+}
+
+// Clé de publication, gardée hors du dépôt. Sans elle, l'APK est signé avec la clé de debug de la machine.
+val signature = Properties().apply {
+    val path = providers.environmentVariable("LISIERE_SIGNATURE").orNull
+    val source = if (path != null) file(path) else File(System.getProperty("user.home"), ".lisiere/signature.properties")
+    if (source.exists()) source.reader().use { load(it) } else check(path == null) { "Fichier de signature introuvable : $path" }
 }
 
 android {
@@ -18,13 +27,23 @@ android {
         versionName = "0.4.1"
     }
 
+    signingConfigs {
+        if (!signature.isEmpty) {
+            create("publication") {
+                storeFile = file(signature.getProperty("storeFile"))
+                storePassword = signature.getProperty("password")
+                keyAlias = signature.getProperty("keyAlias")
+                keyPassword = signature.getProperty("password")
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // Clé de debug de la machine qui compile : à remplacer avant de distribuer des APK.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("publication") ?: signingConfigs.getByName("debug")
         }
     }
     compileOptions {
