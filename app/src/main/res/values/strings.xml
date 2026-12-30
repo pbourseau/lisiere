@@ -76,7 +76,15 @@
     <string name="notification_access_open">Donner l’accès aux notifications</string>
     <string name="permission_denied">Android a refusé l’autorisation. Tu peux l’accorder dans les infos de l’appli.</string>
 
-    <string name="date_weather">%1$s, %2$d° et %3$s</string>
+    <string name="weather_line">%1$d° et %2$s</string>
+    <string name="departure">Départ</string>
+    <string name="quick_clock">Quelle appli pour l’horloge ?</string>
+    <string name="quick_weather">Quelle appli pour la météo ?</string>
+    <string name="quick_navigation">Quelle appli pour la navigation ?</string>
+    <string name="quick_text">Lisière retiendra ton choix. Pour en changer, fais un appui long au même endroit.</string>
+    <string name="quick_other">Une autre appli</string>
+    <string name="calendars">Calendriers affichés</string>
+    <string name="calendars_choose">Choisir les calendriers</string>
     <string name="sky_clear">soleil</string>
     <string name="sky_clear_night">ciel clair</string>
     <string name="sky_clouds">quelques nuages</string>

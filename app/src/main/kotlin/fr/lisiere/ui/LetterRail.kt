@@ -38,12 +38,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import fr.lisiere.R
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.roundToInt
 
 /**
  * L'alphabet le long du bord : les lettres s'écartent en vague sous le doigt. La première case, un point,
- * est l'accueil. [selected] est l'indice dans cette liste ainsi complétée.
+ * est l'accueil, où ramène aussi un glissement vers l'intérieur. [selected] est l'indice dans cette liste ainsi complétée.
  */
 @Composable
 fun LetterRail(letters: List<Char>, selected: Int, onLeft: Boolean, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
@@ -63,7 +64,7 @@ fun LetterRail(letters: List<Char>, selected: Int, onLeft: Boolean, onSelect: (I
             // Sans cela, glisser depuis le bord déclencherait le geste retour.
             .systemGestureExclusion()
             .onSizeChanged { height.intValue = it.height.coerceAtLeast(1) }
-            .pointerInput(labels) {
+            .pointerInput(labels, onLeft) {
                 awaitEachGesture {
                     val down = awaitFirstDown()
                     var last = currentSelected
@@ -75,15 +76,37 @@ fun LetterRail(letters: List<Char>, selected: Int, onLeft: Boolean, onSelect: (I
                         view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                         currentOnSelect(index)
                     }
+                    fun start(y: Float) {
+                        follow(y)
+                        scope.launch { strength.animateTo(1f, tween(90)) }
+                    }
                     down.consume()
-                    follow(down.position.y)
-                    scope.launch { strength.animateTo(1f, tween(90)) }
+                    // Sur l'accueil, l'alphabet répond dès le toucher. Dans une lettre, on attend de savoir si le doigt
+                    // longe le bord ou s'en écarte, comme pour le geste retour.
+                    var following = currentSelected == 0
+                    var leaving = false
+                    if (following) start(down.position.y)
                     try {
                         while (true) {
                             val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
                             change.consume()
+                            val move = change.position - down.position
+                            val inward = if (onLeft) move.x else -move.x
+                            if (!following && !leaving) {
+                                val moved = move.getDistance() > viewConfiguration.touchSlop
+                                if (moved && inward > abs(move.y) * 1.5f) {
+                                    leaving = true
+                                } else if (moved || !change.pressed) {
+                                    following = true
+                                    start(change.position.y)
+                                }
+                            }
+                            if (leaving && inward > 48.dp.toPx() && currentSelected != 0) {
+                                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                currentOnSelect(0)
+                            }
                             if (!change.pressed) break
-                            follow(change.position.y)
+                            if (following) follow(change.position.y)
                         }
                     } finally {
                         scope.launch { strength.animateTo(0f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium)) }

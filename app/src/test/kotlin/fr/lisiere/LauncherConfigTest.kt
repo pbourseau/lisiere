@@ -40,10 +40,10 @@ class LauncherConfigTest {
     }
 
     @Test
-    fun `une sauvegarde se restaure, sans toucher aux widgets du téléphone`() {
-        val saved = ConfigStore.export(LauncherConfig(favorites = listOf("a"), limits = mapOf("a" to 30), widgets = listOf(7)))
-        val restored = ConfigStore.import(saved, current = LauncherConfig(widgets = listOf(3)))
-        assertEquals(LauncherConfig(favorites = listOf("a"), limits = mapOf("a" to 30), widgets = listOf(3)), restored)
+    fun `une sauvegarde se restaure, sans toucher aux widgets ni aux calendriers du téléphone`() {
+        val saved = ConfigStore.export(LauncherConfig(favorites = listOf("a"), limits = mapOf("a" to 30), widgets = listOf(7), calendars = setOf(7)))
+        val restored = ConfigStore.import(saved, current = LauncherConfig(widgets = listOf(3), calendars = setOf(3)))
+        assertEquals(LauncherConfig(favorites = listOf("a"), limits = mapOf("a" to 30), widgets = listOf(3), calendars = setOf(3)), restored)
     }
 
     @Test

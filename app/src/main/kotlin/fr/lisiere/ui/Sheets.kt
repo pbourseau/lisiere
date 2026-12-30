@@ -26,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -52,7 +53,9 @@ import fr.lisiere.apps.Catalog
 import fr.lisiere.apps.ShownApp
 import fr.lisiere.config.Folder
 import fr.lisiere.config.LauncherConfig
+import fr.lisiere.config.QuickApp
 import fr.lisiere.config.WidgetHeight
+import fr.lisiere.info.CalendarInfo
 import fr.lisiere.info.LocalMessages
 import fr.lisiere.system.LocalWidgets
 import fr.lisiere.system.NotificationService
@@ -82,6 +85,8 @@ fun SheetContent(sheet: Sheet, viewModel: LauncherViewModel, catalog: Catalog, c
                 is Sheet.Messages -> catalog.app(sheet.app)?.let { MessageList(it, viewModel) }
                 is Sheet.Pause -> catalog.app(sheet.app)?.let { Pause(it, sheet, viewModel) }
                 is Sheet.Limit -> catalog.app(sheet.app)?.let { LimitSheet(it, viewModel, config) }
+                Sheet.Calendars -> CalendarChoice(viewModel, config)
+                is Sheet.QuickChoice -> QuickChoice(sheet, viewModel, catalog)
                 Sheet.ScreenTime -> ScreenTimeSheet(viewModel, catalog)
                 is Sheet.WidgetMenu -> WidgetMenu(sheet.widget, viewModel, config)
             }
@@ -211,6 +216,50 @@ private fun MessageList(app: ShownApp, viewModel: LauncherViewModel) {
                     SheetButton(stringResource(R.string.dismiss), Modifier.weight(1f)) { NotificationService.dismiss(message.key) }
                 }
             }
+        }
+    }
+}
+
+/** Choisit l'appli de l'horloge, de la météo ou du bouton « Départ » ; elle sera retenue. */
+@Composable
+private fun QuickChoice(sheet: Sheet.QuickChoice, viewModel: LauncherViewModel, catalog: Catalog) {
+    val suited = remember(sheet.use, catalog) { viewModel.repository.candidatesFor(sheet.use, viewModel.repository.apps.value.orEmpty()).mapNotNull(catalog::app) }
+    var all by remember(sheet) { mutableStateOf(suited.isEmpty()) }
+    Title(
+        stringResource(
+            when (sheet.use) {
+                QuickApp.CLOCK -> R.string.quick_clock
+                QuickApp.WEATHER -> R.string.quick_weather
+                QuickApp.NAVIGATION -> R.string.quick_navigation
+            },
+        ),
+    )
+    Text(stringResource(R.string.quick_text), fontSize = 15.sp, lineHeight = 21.sp)
+    (if (all) catalog.apps else suited).forEach { app ->
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable {
+                viewModel.update { it.copy(quickApps = it.quickApps + (sheet.use to app.id)) }
+                viewModel.closeSheet()
+                if (sheet.thenOpen) viewModel.open(app.id)
+            }.heightIn(min = 54.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            AppIcon(app, mono = false, viewModel.repository)
+            Text(nameOf(app), fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+    if (!all) SheetButton(stringResource(R.string.quick_other)) { all = true }
+}
+
+@Composable
+private fun CalendarChoice(viewModel: LauncherViewModel, config: LauncherConfig) {
+    val calendars by produceState(emptyList<CalendarInfo>()) { value = viewModel.agenda.calendars() }
+    val shown = config.calendars ?: calendars.filter { it.visible }.map { it.id }.toSet()
+    Title(stringResource(R.string.calendars))
+    calendars.forEach { calendar ->
+        Toggle(calendar.name, calendar.id in shown, onPanel = true) { on ->
+            viewModel.update { it.copy(calendars = if (on) shown + calendar.id else shown - calendar.id) }
         }
     }
 }

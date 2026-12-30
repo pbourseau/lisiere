@@ -8,6 +8,7 @@ import android.database.ContentObserver
 import android.os.Handler
 import android.os.Looper
 import android.provider.CalendarContract.Attendees
+import android.provider.CalendarContract.Calendars
 import android.provider.CalendarContract.Instances
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
@@ -16,6 +17,7 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -24,6 +26,9 @@ import java.time.ZoneOffset
 
 /** Un rendez-vous, aux heures du téléphone. Pour une journée entière, [end] est le lendemain à minuit. */
 data class Event(val id: Long, val title: String, val begin: LocalDateTime, val end: LocalDateTime, val allDay: Boolean, val color: Int)
+
+/** Un calendrier du téléphone. [visible] est l'avis d'Android, que les applis d'agenda ne tiennent pas toutes à jour. */
+data class CalendarInfo(val id: Long, val name: String, val visible: Boolean)
 
 /**
  * Les deux rendez-vous à montrer : ceux d'aujourd'hui qui ne sont pas finis, puis les journées entières,
@@ -44,7 +49,8 @@ fun nextEvents(events: List<Event>, now: LocalDateTime): List<Event> {
 
 /** Les rendez-vous d'aujourd'hui et de demain, relus à chaque changement de l'agenda du téléphone. */
 class AgendaSource(private val context: Context) {
-    val events: Flow<List<Event>> = callbackFlow {
+    /** Ceux de [calendars], ou des calendriers visibles si c'est `null`. */
+    fun events(calendars: Set<Long>?): Flow<List<Event>> = callbackFlow {
         val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
             override fun onChange(selfChange: Boolean) {
                 trySend(Unit)
@@ -53,11 +59,20 @@ class AgendaSource(private val context: Context) {
         if (allowed()) context.contentResolver.registerContentObserver(Instances.CONTENT_URI, true, observer)
         trySend(Unit)
         awaitClose { context.contentResolver.unregisterContentObserver(observer) }
-    }.conflate().map { runCatching { read() }.getOrDefault(emptyList()) }.flowOn(Dispatchers.IO)
+    }.conflate().map { runCatching { read(calendars) }.getOrDefault(emptyList()) }.flowOn(Dispatchers.IO)
+
+    /** Les calendriers tenus à jour sur ce téléphone, par ordre alphabétique. */
+    suspend fun calendars(): List<CalendarInfo> = withContext(Dispatchers.IO) {
+        if (!allowed()) return@withContext emptyList()
+        val columns = arrayOf(Calendars._ID, Calendars.CALENDAR_DISPLAY_NAME, Calendars.VISIBLE)
+        context.contentResolver.query(Calendars.CONTENT_URI, columns, "${Calendars.SYNC_EVENTS} = 1 OR ${Calendars.VISIBLE} = 1", null, null)?.use { row ->
+            buildList { while (row.moveToNext()) add(CalendarInfo(row.getLong(0), row.getString(1).orEmpty().trim(), row.getInt(2) == 1)) }
+        }.orEmpty().sortedBy { it.name.lowercase() }
+    }
 
     private fun allowed() = context.checkSelfPermission(Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
 
-    private fun read(): List<Event> {
+    private fun read(calendars: Set<Long>?): List<Event> {
         if (!allowed()) return emptyList()
         val zone = ZoneId.systemDefault()
         val today = LocalDate.now(zone)
@@ -69,7 +84,8 @@ class AgendaSource(private val context: Context) {
             ContentUris.appendId(it, to)
         }.build()
         val columns = arrayOf(Instances.EVENT_ID, Instances.TITLE, Instances.BEGIN, Instances.END, Instances.ALL_DAY, Instances.DISPLAY_COLOR)
-        val selection = "${Instances.VISIBLE} = 1 AND ${Instances.SELF_ATTENDEE_STATUS} != ${Attendees.ATTENDEE_STATUS_DECLINED}"
+        val chosen = if (calendars == null) "${Instances.VISIBLE} = 1" else "${Instances.CALENDAR_ID} IN (${calendars.joinToString()})"
+        val selection = "$chosen AND ${Instances.SELF_ATTENDEE_STATUS} != ${Attendees.ATTENDEE_STATUS_DECLINED}"
         return context.contentResolver.query(uri, columns, selection, null, null)?.use { row ->
             buildList {
                 while (row.moveToNext()) {

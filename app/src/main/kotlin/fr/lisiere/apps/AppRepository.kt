@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.LauncherActivityInfo
 import android.content.pm.LauncherApps
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
@@ -16,6 +17,7 @@ import android.os.Looper
 import android.os.Process
 import android.os.UserHandle
 import android.os.UserManager
+import android.provider.AlarmClock
 import android.provider.MediaStore
 import android.provider.Telephony
 import android.util.LruCache
@@ -24,6 +26,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.drawable.toBitmap
 import androidx.core.net.toUri
+import fr.lisiere.config.QuickApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
@@ -114,6 +117,27 @@ class AppRepository(private val context: Context, scope: CoroutineScope) {
             handler(Intent(Intent.ACTION_VIEW, "https://example.org".toUri()).addCategory(Intent.CATEGORY_BROWSABLE)),
             handler(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)),
         ).mapNotNull { name -> entries.firstOrNull { it.packageName == name && !it.work }?.id }.distinct()
+    }
+
+    /** L'appli que le téléphone ouvre d'office pour cet usage ; `null` s'il demanderait laquelle choisir. */
+    fun defaultFor(use: QuickApp, entries: List<AppEntry>): String? {
+        val name = context.packageManager.resolveActivity(intentOf(use), PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName
+        return entries.firstOrNull { it.packageName == name && !it.work }?.id
+    }
+
+    /** Les applis qui conviennent à cet usage. */
+    fun candidatesFor(use: QuickApp, entries: List<AppEntry>): List<String> {
+        val names = context.packageManager.queryIntentActivities(intentOf(use), PackageManager.MATCH_DEFAULT_ONLY).map { it.activityInfo.packageName }.toSet()
+
+        // Peu d'applis météo s'annoncent comme telles : leur nom les trahit.
+        fun named(app: AppEntry) = use == QuickApp.WEATHER && listOf("weather", "meteo").any { it in app.packageName || it in Catalog.simplify(app.label) }
+        return entries.filter { it.packageName in names || named(it) }.map { it.id }
+    }
+
+    private fun intentOf(use: QuickApp) = when (use) {
+        QuickApp.CLOCK -> Intent(AlarmClock.ACTION_SHOW_ALARMS)
+        QuickApp.WEATHER -> Intent(Intent.ACTION_MAIN).addCategory("android.intent.category.APP_WEATHER")
+        QuickApp.NAVIGATION -> Intent(Intent.ACTION_VIEW, "geo:0,0".toUri())
     }
 
     private val _pack = MutableStateFlow<IconPack?>(null)

@@ -15,6 +15,7 @@ import fr.lisiere.apps.Catalog
 import fr.lisiere.config.ConfigStore
 import fr.lisiere.config.IconStyle
 import fr.lisiere.config.LauncherConfig
+import fr.lisiere.config.QuickApp
 import fr.lisiere.config.WeatherPlace
 import fr.lisiere.info.AgendaSource
 import fr.lisiere.info.AppUsage
@@ -57,6 +58,10 @@ sealed interface Sheet {
     data class Pause(val app: String, val usage: AppUsage?, val limit: Int?) : Sheet
     data class Limit(val app: String) : Sheet
     data object ScreenTime : Sheet
+    data object Calendars : Sheet
+
+    /** [thenOpen] : on voulait ouvrir l'appli, pas seulement changer de choix. */
+    data class QuickChoice(val use: QuickApp, val thenOpen: Boolean) : Sheet
     data class WidgetMenu(val widget: Int) : Sheet
     data class Messages(val app: String) : Sheet
 }
@@ -140,6 +145,15 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             val passed = limit?.takeIf { used != null && used.minutes >= it }
             if (paused || passed != null) show(Sheet.Pause(app, used, passed)) else launch(app)
         }
+    }
+
+    /** L'appli choisie, sinon celle du téléphone, sinon la seule possible ; et s'il y a un doute, on demande. */
+    fun open(use: QuickApp) {
+        val entries = repository.apps.value ?: return
+        val app = config.value.quickApps[use]?.takeIf { catalog.value.app(it) != null }
+            ?: repository.defaultFor(use, entries)
+            ?: repository.candidatesFor(use, entries).singleOrNull()
+        if (app != null) open(app) else show(Sheet.QuickChoice(use, thenOpen = true))
     }
 
     fun refreshUsage() = viewModelScope.launch { _usage.value = screenTime.today() }

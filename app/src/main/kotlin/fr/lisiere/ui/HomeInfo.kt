@@ -9,12 +9,15 @@ import android.text.format.DateFormat
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -52,6 +55,7 @@ import fr.lisiere.LauncherViewModel
 import fr.lisiere.R
 import fr.lisiere.Sheet
 import fr.lisiere.config.LauncherConfig
+import fr.lisiere.config.QuickApp
 import fr.lisiere.info.Event
 import fr.lisiere.info.Sky
 import fr.lisiere.info.Weather
@@ -79,11 +83,12 @@ fun HomeInfo(viewModel: LauncherViewModel, config: LauncherConfig) {
     }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Column {
-            Clock(now, WeatherSource.usable(weather, config, now))
+            Clock(viewModel, now, WeatherSource.usable(weather, config, now))
             if (config.screenTime) ScreenTimeLine(viewModel, now)
         }
         if (config.agenda) {
-            val events by viewModel.agenda.events.collectAsStateWithLifecycle(emptyList())
+            val source = remember(config.calendars) { viewModel.agenda.events(config.calendars) }
+            val events by source.collectAsStateWithLifecycle(emptyList())
             val local = LocalDateTime.ofInstant(Instant.ofEpochMilli(now), ZoneId.systemDefault())
             nextEvents(events, local).forEach { EventCard(it, local) }
         }
@@ -111,7 +116,7 @@ private fun minuteTime(): Long {
 }
 
 @Composable
-private fun Clock(now: Long, weather: Weather?) {
+private fun Clock(viewModel: LauncherViewModel, now: Long, weather: Weather?) {
     val context = LocalContext.current
     val locale = LocalConfiguration.current.locales[0]
     val date = remember(now / 60_000, locale) {
@@ -121,8 +126,42 @@ private fun Clock(now: Long, weather: Weather?) {
     // Sans AM ni PM : la grande horloge n'en a pas la place.
     val time = DateFormat.format(if (DateFormat.is24HourFormat(context)) "H:mm" else "h:mm", now).toString()
     Column {
-        Text(time, color = Color.White, fontSize = 72.sp, lineHeight = 76.sp, letterSpacing = (-0.03).em, fontWeight = FontWeight.Light, maxLines = 1, style = shadow)
-        Text(if (weather == null) date else stringResource(R.string.date_weather, date, weather.degrees, nameOf(weather)), fontSize = 16.sp, lineHeight = 21.sp, style = shadow)
+        Text(time, Modifier.opens(QuickApp.CLOCK, viewModel), color = Color.White, fontSize = 72.sp, lineHeight = 76.sp, letterSpacing = (-0.03).em, fontWeight = FontWeight.Light, maxLines = 1, style = shadow)
+        FlowRow(itemVerticalAlignment = Alignment.CenterVertically) {
+            Text(if (weather == null) date else "$date, ", fontSize = 16.sp, lineHeight = 21.sp, style = shadow)
+            if (weather != null) {
+                Text(stringResource(R.string.weather_line, weather.degrees, nameOf(weather)), Modifier.opens(QuickApp.WEATHER, viewModel).padding(vertical = 10.dp), fontSize = 16.sp, lineHeight = 21.sp, style = shadow)
+            }
+        }
+    }
+}
+
+/** Un toucher ouvre l'appli, un appui long permet d'en choisir une autre. */
+private fun Modifier.opens(use: QuickApp, viewModel: LauncherViewModel): Modifier =
+    clip(RoundedCornerShape(12.dp)).combinedClickable(onClick = { viewModel.open(use) }, onLongClick = { viewModel.show(Sheet.QuickChoice(use, thenOpen = false)) })
+
+/** Ouvre l'appli de navigation. */
+@Composable
+fun DepartureButton(viewModel: LauncherViewModel, modifier: Modifier = Modifier) {
+    Column(
+        modifier.clip(RoundedCornerShape(16.dp)).combinedClickable(
+            role = Role.Button,
+            onClick = { viewModel.open(QuickApp.NAVIGATION) },
+            onLongClick = { viewModel.show(Sheet.QuickChoice(QuickApp.NAVIGATION, thenOpen = false)) },
+        ).padding(4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        Canvas(Modifier.size(46.dp).background(Color(0x33FFFFFF), CircleShape)) {
+            // La flèche de navigation, pointée vers le haut à droite.
+            fun at(x: Float, y: Float) = Offset(center.x + x.dp.toPx(), center.y + y.dp.toPx())
+            val arrow = Path().apply {
+                listOf(at(9f, -9f), at(-9.5f, -1.5f), at(-2f, 2f), at(1.5f, 9.5f)).forEachIndexed { i, point -> if (i == 0) moveTo(point.x, point.y) else lineTo(point.x, point.y) }
+                close()
+            }
+            drawPath(arrow, Color.White)
+        }
+        Text(stringResource(R.string.departure), fontSize = 13.sp, lineHeight = 16.sp, maxLines = 1, style = onWallpaper())
     }
 }
 

@@ -30,18 +30,18 @@ class ConfigStore(context: Context) {
 
         fun encode(config: LauncherConfig): String = json.encodeToString(LauncherConfig.serializer(), config)
 
-        /** Le contenu d'un fichier de sauvegarde : tout, sauf les widgets, qu'Android ne sait pas transporter. */
+        /** Le contenu d'un fichier de sauvegarde : tout, sauf les widgets et les calendriers, dont les numéros n'ont de sens qu'ici. */
         fun export(config: LauncherConfig): String = Json(json) {
             prettyPrint = true
             encodeDefaults = true
-        }.encodeToString(LauncherConfig.serializer(), config.copy(widgets = emptyList()))
+        }.encodeToString(LauncherConfig.serializer(), config.copy(widgets = emptyList(), calendars = null))
 
         /** Relit une sauvegarde ; `null` si le fichier n'en est pas une. */
         fun import(file: String, current: LauncherConfig): LauncherConfig? = runCatching {
             val saved = json.parseToJsonElement(file).jsonObject
             // Tous les champs ont une valeur par défaut : n'importe quel objet JSON passerait pour une sauvegarde.
             require("favorites" in saved && "folders" in saved)
-            json.decodeFromJsonElement(LauncherConfig.serializer(), saved).copy(widgets = current.widgets)
+            json.decodeFromJsonElement(LauncherConfig.serializer(), saved).copy(widgets = current.widgets, calendars = current.calendars)
         }.getOrNull()
 
         fun decode(saved: String?): LauncherConfig = saved?.let { runCatching { json.decodeFromString(LauncherConfig.serializer(), it) }.getOrNull() } ?: LauncherConfig()

@@ -13,6 +13,9 @@ enum class Background { PHONE, DUSK, LAGOON, NIGHT }
 
 enum class WidgetHeight(val dp: Int) { SMALL(110), MEDIUM(180), LARGE(280) }
 
+/** Les applis qu'on ouvre depuis l'horloge, la météo et le bouton « Départ ». */
+enum class QuickApp { CLOCK, WEATHER, NAVIGATION }
+
 /** Où prendre la météo. */
 enum class WeatherPlace { NONE, CITY, POSITION }
 
@@ -42,6 +45,10 @@ data class LauncherConfig(
     val weather: WeatherPlace = WeatherPlace.NONE,
     val city: City? = null,
     val agenda: Boolean = false,
+    /** Les calendriers à montrer ; `null` pour ceux qu'Android déclare visibles. Propres à ce téléphone. */
+    val calendars: Set<Long>? = null,
+    /** Les applis choisies par l'utilisateur ; sinon, celles par défaut du téléphone. */
+    val quickApps: Map<QuickApp, String> = emptyMap(),
     /** Ces deux-là attendent aussi l'accès aux notifications, donné dans les réglages d'Android. */
     val messages: Boolean = true,
     val music: Boolean = true,

@@ -38,6 +38,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import fr.lisiere.LauncherViewModel
 import fr.lisiere.R
+import fr.lisiere.Sheet
 import fr.lisiere.config.City
 import fr.lisiere.config.LauncherConfig
 import fr.lisiere.config.WeatherPlace
@@ -63,6 +64,7 @@ fun HomeInfoSettings(viewModel: LauncherViewModel, config: LauncherConfig) {
     Section(R.string.setting_home) {
         Toggle(stringResource(R.string.show_agenda), config.agenda) { on -> if (on) askAgenda.ask() else viewModel.update { it.copy(agenda = false) } }
         if (askAgenda.denied) Denied()
+        if (config.agenda) PillButton(stringResource(R.string.calendars_choose), SettingsButton, Color.White) { viewModel.show(Sheet.Calendars) }
         Toggle(stringResource(R.string.show_messages), config.messages) { on -> viewModel.update { it.copy(messages = on) } }
         Toggle(stringResource(R.string.show_music), config.music) { on -> viewModel.update { it.copy(music = on) } }
 
@@ -149,12 +151,20 @@ private fun CityChoice(viewModel: LauncherViewModel, city: City?) {
 }
 
 @Composable
-fun Toggle(name: String, on: Boolean, onChange: (Boolean) -> Unit) {
+fun Toggle(name: String, on: Boolean, onPanel: Boolean = false, onChange: (Boolean) -> Unit) {
     Row(
         Modifier.fillMaxWidth().toggleable(on, role = Role.Switch, onValueChange = onChange).heightIn(min = 48.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(name, Modifier.weight(1f), fontSize = 17.sp)
-        Switch(on, onCheckedChange = null, colors = SwitchDefaults.colors(checkedTrackColor = Panel, checkedThumbColor = PanelStrong))
+        Switch(
+            on,
+            onCheckedChange = null,
+            colors = if (onPanel) {
+                SwitchDefaults.colors(checkedTrackColor = PanelStrong, checkedThumbColor = Panel, uncheckedTrackColor = PanelButton, uncheckedThumbColor = PanelInk, uncheckedBorderColor = PanelInk)
+            } else {
+                SwitchDefaults.colors(checkedTrackColor = Panel, checkedThumbColor = PanelStrong)
+            },
+        )
     }
 }

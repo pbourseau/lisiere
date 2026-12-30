@@ -33,6 +33,7 @@ class Catalog(entries: List<AppEntry>, private val config: LauncherConfig) {
     val apps: List<ShownApp> = all.filter { it.id !in config.hidden }
     val hidden: List<ShownApp> = all.filter { it.id in config.hidden }
 
+    private val everyId = all.associateBy { it.id }
     private val byId = apps.associateBy { it.id }
     private val byLetter = apps.groupBy { letterOf(it.name) }
 
@@ -43,7 +44,8 @@ class Catalog(entries: List<AppEntry>, private val config: LauncherConfig) {
         byId[id]?.let(HomeItem::App) ?: config.folder(id)?.let(HomeItem::Group)
     }
 
-    fun app(id: String): ShownApp? = byId[id]
+    /** Masquée ou non : une appli masquée peut encore s'ouvrir depuis l'horloge ou la météo. */
+    fun app(id: String): ShownApp? = everyId[id]
 
     fun startingWith(letter: Char): List<ShownApp> = byLetter[letter].orEmpty()
 

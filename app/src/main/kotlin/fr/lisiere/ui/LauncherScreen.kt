@@ -99,6 +99,9 @@ private fun Layers(viewModel: LauncherViewModel, catalog: Catalog, config: Launc
                         else -> HomePage(viewModel, catalog, config, isDefault, setDefault)
                     }
                 }
+                if (page == Page.Home) {
+                    DepartureButton(viewModel, Modifier.align(if (config.railOnLeft) Alignment.TopStart else Alignment.TopEnd).padding(top = 24.dp))
+                }
                 if (page != Page.Search) {
                     val selected = if (page is Page.Letter) catalog.letters.indexOf(page.letter) + 1 else 0
                     LetterRail(
