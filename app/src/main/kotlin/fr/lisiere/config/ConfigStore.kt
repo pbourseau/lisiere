@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 
 /** Les réglages, gardés sur le téléphone en JSON ; [config] suit chaque changement. */
 class ConfigStore(context: Context) {
@@ -28,6 +29,20 @@ class ConfigStore(context: Context) {
         }
 
         fun encode(config: LauncherConfig): String = json.encodeToString(LauncherConfig.serializer(), config)
+
+        /** Le contenu d'un fichier de sauvegarde : tout, sauf les widgets, qu'Android ne sait pas transporter. */
+        fun export(config: LauncherConfig): String = Json(json) {
+            prettyPrint = true
+            encodeDefaults = true
+        }.encodeToString(LauncherConfig.serializer(), config.copy(widgets = emptyList()))
+
+        /** Relit une sauvegarde ; `null` si le fichier n'en est pas une. */
+        fun import(file: String, current: LauncherConfig): LauncherConfig? = runCatching {
+            val saved = json.parseToJsonElement(file).jsonObject
+            // Tous les champs ont une valeur par défaut : n'importe quel objet JSON passerait pour une sauvegarde.
+            require("favorites" in saved && "folders" in saved)
+            json.decodeFromJsonElement(LauncherConfig.serializer(), saved).copy(widgets = current.widgets)
+        }.getOrNull()
 
         fun decode(saved: String?): LauncherConfig = saved?.let { runCatching { json.decodeFromString(LauncherConfig.serializer(), it) }.getOrNull() } ?: LauncherConfig()
     }

@@ -12,7 +12,12 @@ alphabet à parcourir du pouce.
   de l'ouvrir.
 - **Messages** : le dernier reçu s'affiche sous l'appli, et tu peux y répondre sans l'ouvrir.
 - **Agenda, musique et météo** sous l'horloge, chacun activable séparément.
-- **Personnalisation** : icônes en couleur, discrètes ou absentes, police, taille du texte, fond,
+- **Widgets** empilés sous l'horloge : glisse de côté pour passer de l'un à l'autre, appui long pour les
+  modifier.
+- **Temps d'écran** du jour, appli par appli, et une limite au-delà de laquelle Lisière demande
+  confirmation. Elle ne joue que pour les applis ouvertes depuis l'accueil.
+- **Sauvegarde** des réglages dans un fichier, widgets exceptés.
+- **Personnalisation** : icônes en couleur, discrètes ou absentes, packs d'icônes, police, taille du texte, fond,
   côté de l'alphabet, barre d'état.
 - **Double tap** sur le fond pour éteindre l'écran (facultatif).
 
@@ -28,12 +33,9 @@ Aucun compte, aucune statistique, aucun serveur à nous. Chaque accès est facul
 - **Notifications** : lues en mémoire pour montrer les messages et la musique, jamais enregistrées ni
   envoyées.
 - **Agenda** : lu sur le téléphone, pour les rendez-vous d'aujourd'hui et de demain.
+- **Temps d'écran** : calculé sur le téléphone à partir du journal d'Android, jamais enregistré.
 - **Accessibilité** : ne sert qu'à éteindre l'écran. Le service n'écoute aucun événement et ne lit pas
   ce qui est affiché.
-
-## À venir
-
-- Widgets, packs d'icônes, temps d'écran, sauvegarde des réglages.
 
 ## Compiler
 

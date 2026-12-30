@@ -11,6 +11,8 @@ enum class TextSize(val scale: Float) { SMALL(0.88f), NORMAL(1f), LARGE(1.18f) }
 /** Le fond de l'accueil : celui du téléphone, ou un paysage dessiné par Lisière. */
 enum class Background { PHONE, DUSK, LAGOON, NIGHT }
 
+enum class WidgetHeight(val dp: Int) { SMALL(110), MEDIUM(180), LARGE(280) }
+
 /** Où prendre la météo. */
 enum class WeatherPlace { NONE, CITY, POSITION }
 
@@ -43,6 +45,14 @@ data class LauncherConfig(
     /** Ces deux-là attendent aussi l'accès aux notifications, donné dans les réglages d'Android. */
     val messages: Boolean = true,
     val music: Boolean = true,
+    /** Le paquet du pack d'icônes, ou `null` pour les icônes d'origine. */
+    val iconPack: String? = null,
+    val screenTime: Boolean = false,
+    /** Minutes par jour au-delà desquelles une appli demande confirmation. */
+    val limits: Map<String, Int> = emptyMap(),
+    /** Les widgets de la pile. Leurs identifiants n'ont de sens que sur ce téléphone. */
+    val widgets: List<Int> = emptyList(),
+    val widgetHeight: WidgetHeight = WidgetHeight.MEDIUM,
 ) {
     fun folder(id: String): Folder? = folders.firstOrNull { it.id == id }
 
@@ -81,6 +91,14 @@ data class LauncherConfig(
     fun show(id: String): LauncherConfig = copy(hidden = hidden - id)
 
     fun togglePause(id: String): LauncherConfig = copy(paused = if (id in paused) paused - id else paused + id)
+
+    fun limit(id: String, minutes: Int?): LauncherConfig = copy(limits = if (minutes == null) limits - id else limits + (id to minutes))
+
+    fun moveWidget(id: Int, step: Int): LauncherConfig {
+        val from = widgets.indexOf(id)
+        if (from < 0 || from + step !in widgets.indices) return this
+        return copy(widgets = widgets.toMutableList().apply { add(from + step, removeAt(from)) })
+    }
 
     /** Le nouveau dossier prend la place de l'appli sur l'accueil, ou se met à la fin. */
     fun createFolder(folderId: String, name: String, app: String): LauncherConfig {

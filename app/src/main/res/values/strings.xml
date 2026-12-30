@@ -105,6 +105,53 @@
     <string name="dismiss">Effacer</string>
     <string name="reply_failed">Réponse non envoyée</string>
 
+    <string name="setting_icon_pack">Pack d’icônes</string>
+    <string name="icon_pack_none">Aucun</string>
+    <string name="icon_pack_missing">Aucun pack installé. Ceux du Play Store faits pour Nova ou ADW conviennent.</string>
+
+    <string name="setting_screen_time">Temps d’écran</string>
+    <string name="show_screen_time">Total du jour sur l’accueil</string>
+    <string name="usage_access">Android demande une autorisation à part pour lire le temps passé dans chaque appli. Rien n’est enregistré ni envoyé.</string>
+    <string name="usage_access_open">Autoriser le temps d’écran</string>
+    <string name="screen_time_line">%s d’écran aujourd’hui</string>
+    <string name="screen_time_title">Aujourd’hui : %s</string>
+    <string name="duration_minutes">%d min</string>
+    <string name="duration_hours">%1$d h %2$02d</string>
+    <plurals name="opens">
+        <item quantity="one">%d ouverture</item>
+        <item quantity="other">%d ouvertures</item>
+    </plurals>
+    <string name="limit_set">Fixer une limite par jour</string>
+    <string name="limit_change">Limite par jour : %s</string>
+    <string name="limit_title">Limite par jour pour %s</string>
+    <string name="limit_text">Au-delà, Lisière te demandera confirmation avant d’ouvrir l’appli.</string>
+    <string name="limit_none">Aucune limite</string>
+    <string name="pause_used">Déjà %1$s aujourd’hui, %2$s.</string>
+    <string name="pause_limit">Tu as dépassé ta limite de %s.</string>
+
+    <string name="setting_widgets">Widgets</string>
+    <string name="widgets_hint">Ils s’empilent sur l’accueil : glisse de côté pour passer de l’un à l’autre, appui long pour les modifier.</string>
+    <string name="widget_add">Ajouter un widget</string>
+    <string name="widget_height">Hauteur</string>
+    <string name="height_small">Petite</string>
+    <string name="height_medium">Moyenne</string>
+    <string name="height_large">Grande</string>
+    <string name="widget_remove">Retirer</string>
+    <string name="widget_configure">Régler ce widget</string>
+    <string name="widget_before">Avancer</string>
+    <string name="widget_after">Reculer</string>
+    <string name="widget_missing">Ce widget n’est plus disponible</string>
+    <string name="widget_cells">%1$d × %2$d</string>
+
+    <string name="setting_backup">Sauvegarde</string>
+    <string name="backup_text">Favoris, dossiers, noms et réglages dans un fichier. Les widgets n’y sont pas : Android les lie au téléphone.</string>
+    <string name="backup_export">Enregistrer</string>
+    <string name="backup_import">Restaurer</string>
+    <string name="backup_exported">Sauvegarde enregistrée</string>
+    <string name="backup_imported">Réglages restaurés</string>
+    <string name="backup_invalid">Ce fichier n’est pas une sauvegarde de Lisière</string>
+    <string name="backup_failed">Impossible d’accéder au fichier</string>
+
     <string name="setting_lock">Double tap pour éteindre l’écran</string>
     <string name="lock_on">Actif</string>
     <string name="lock_explanation">Android demande pour cela d’activer le service d’accessibilité de Lisière. Il ne lit rien de ce qui est affiché.</string>

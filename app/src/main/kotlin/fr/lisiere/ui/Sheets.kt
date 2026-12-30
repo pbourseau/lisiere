@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -40,6 +41,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import fr.lisiere.LauncherViewModel
@@ -50,7 +52,9 @@ import fr.lisiere.apps.Catalog
 import fr.lisiere.apps.ShownApp
 import fr.lisiere.config.Folder
 import fr.lisiere.config.LauncherConfig
+import fr.lisiere.config.WidgetHeight
 import fr.lisiere.info.LocalMessages
+import fr.lisiere.system.LocalWidgets
 import fr.lisiere.system.NotificationService
 import kotlinx.coroutines.delay
 
@@ -76,7 +80,10 @@ fun SheetContent(sheet: Sheet, viewModel: LauncherViewModel, catalog: Catalog, c
                 is Sheet.FolderMenu -> config.folder(sheet.folder)?.let { FolderMenu(it, viewModel, catalog) }
                 is Sheet.FolderContent -> config.folder(sheet.folder)?.let { FolderContent(it, viewModel, catalog) }
                 is Sheet.Messages -> catalog.app(sheet.app)?.let { MessageList(it, viewModel) }
-                is Sheet.Pause -> catalog.app(sheet.app)?.let { Pause(it, viewModel) }
+                is Sheet.Pause -> catalog.app(sheet.app)?.let { Pause(it, sheet, viewModel) }
+                is Sheet.Limit -> catalog.app(sheet.app)?.let { LimitSheet(it, viewModel, config) }
+                Sheet.ScreenTime -> ScreenTimeSheet(viewModel, catalog)
+                is Sheet.WidgetMenu -> WidgetMenu(sheet.widget, viewModel, config)
             }
         }
     }
@@ -99,6 +106,11 @@ private fun AppMenu(app: ShownApp, viewModel: LauncherViewModel, catalog: Catalo
         SheetButton(stringResource(R.string.folder_take_out)) { apply { it.takeOut(app.id) } }
     }
     SheetButton(stringResource(if (app.id in config.paused) R.string.pause_disable else R.string.pause_enable)) { apply { it.togglePause(app.id) } }
+    // Android ne donne pas le temps passé dans le profil professionnel.
+    if (!app.entry.work) {
+        val limit = config.limits[app.id]
+        SheetButton(if (limit == null) stringResource(R.string.limit_set) else stringResource(R.string.limit_change, durationOf(limit))) { viewModel.show(Sheet.Limit(app.id)) }
+    }
     SheetButton(stringResource(R.string.hide)) { apply { it.hide(app.id) } }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         SheetButton(stringResource(R.string.app_info), Modifier.weight(1f)) { viewModel.showInfo(app.id) }
@@ -160,7 +172,7 @@ private fun FolderContent(folder: Folder, viewModel: LauncherViewModel, catalog:
 }
 
 @Composable
-private fun Pause(app: ShownApp, viewModel: LauncherViewModel) {
+private fun Pause(app: ShownApp, sheet: Sheet.Pause, viewModel: LauncherViewModel) {
     var left by remember(app.id) { mutableIntStateOf(PAUSE_SECONDS) }
     LaunchedEffect(app.id) {
         while (left > 0) {
@@ -169,7 +181,9 @@ private fun Pause(app: ShownApp, viewModel: LauncherViewModel) {
         }
     }
     Title(stringResource(R.string.pause_title, app.name))
-    Text(stringResource(R.string.pause_text), Modifier.padding(bottom = 6.dp), fontSize = 15.sp)
+    val used = sheet.usage?.let { stringResource(R.string.pause_used, durationOf(it.minutes), pluralStringResource(R.plurals.opens, it.opens, it.opens)) }
+    val passed = sheet.limit?.let { stringResource(R.string.pause_limit, durationOf(it)) }
+    Text(listOfNotNull(used, passed ?: stringResource(R.string.pause_text)).joinToString(" "), Modifier.padding(bottom = 6.dp), fontSize = 15.sp, lineHeight = 21.sp)
     SheetButton(stringResource(R.string.pause_leave), strong = true) { viewModel.show(Page.Home) }
     SheetButton(if (left > 0) stringResource(R.string.pause_wait, left) else stringResource(R.string.pause_open), enabled = left == 0) { viewModel.launch(app.id) }
 }
@@ -202,6 +216,41 @@ private fun MessageList(app: ShownApp, viewModel: LauncherViewModel) {
 }
 
 @Composable
+private fun WidgetMenu(id: Int, viewModel: LauncherViewModel, config: LauncherConfig) {
+    val widgets = LocalWidgets.current
+    Title(widgets.nameOf(id) ?: stringResource(R.string.widget_missing))
+    val index = config.widgets.indexOf(id)
+    if (config.widgets.size > 1) {
+        fun move(step: Int) {
+            widgets.current = index + step
+            viewModel.update { it.moveWidget(id, step) }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SheetButton(stringResource(R.string.widget_before), Modifier.weight(1f), enabled = index > 0) { move(-1) }
+            SheetButton(stringResource(R.string.widget_after), Modifier.weight(1f), enabled = index in 0 until config.widgets.lastIndex) { move(1) }
+        }
+    }
+    Text(stringResource(R.string.widget_height), fontSize = 14.sp)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf(WidgetHeight.SMALL to R.string.height_small, WidgetHeight.MEDIUM to R.string.height_medium, WidgetHeight.LARGE to R.string.height_large).forEach { (height, name) ->
+            SheetButton(stringResource(name), Modifier.weight(1f), strong = config.widgetHeight == height) { viewModel.update { it.copy(widgetHeight = height) } }
+        }
+    }
+    if (widgets.configurable(id)) {
+        SheetButton(stringResource(R.string.widget_configure)) {
+            viewModel.closeSheet()
+            widgets.configure(id)
+        }
+    }
+    SheetButton(stringResource(R.string.widget_add)) { viewModel.show(Page.WidgetPicker) }
+    SheetButton(stringResource(R.string.widget_remove)) {
+        viewModel.closeSheet()
+        viewModel.update { it.copy(widgets = it.widgets - id) }
+        widgets.remove(id)
+    }
+}
+
+@Composable
 private fun MoveButtons(id: String, viewModel: LauncherViewModel, catalog: Catalog) {
     val shown = catalog.home.map { it.id }
     val index = shown.indexOf(id)
@@ -213,7 +262,7 @@ private fun MoveButtons(id: String, viewModel: LauncherViewModel, catalog: Catal
 }
 
 @Composable
-private fun Title(text: String) {
+fun Title(text: String) {
     Text(text, Modifier.padding(bottom = 4.dp), fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
 }
 
@@ -247,19 +296,19 @@ fun InputBox(value: String, onChange: (String) -> Unit, hint: String, action: Im
 }
 
 @Composable
-private fun SheetButton(text: String, modifier: Modifier = Modifier, strong: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
-    PillButton(text, if (strong) PanelStrong else PanelButton, if (strong) Color.White else PanelInk, modifier.fillMaxWidth(), enabled, onClick)
+fun SheetButton(text: String, modifier: Modifier = Modifier, strong: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
+    PillButton(text, if (strong) PanelStrong else PanelButton, if (strong) Color.White else PanelInk, modifier.fillMaxWidth(), enabled, side = 8.dp, onClick)
 }
 
 @Composable
-fun PillButton(text: String, ground: Color, ink: Color, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
+fun PillButton(text: String, ground: Color, ink: Color, modifier: Modifier = Modifier, enabled: Boolean = true, side: Dp = 18.dp, onClick: () -> Unit) {
     Box(
         modifier
             .clip(RoundedCornerShape(24.dp))
             .background(ground)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .heightIn(min = 48.dp)
-            .padding(horizontal = 18.dp, vertical = 8.dp),
+            .padding(horizontal = side, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(text, color = if (enabled) ink else ink.copy(alpha = 0.5f), fontSize = 16.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)

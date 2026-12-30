@@ -87,6 +87,8 @@ private fun Layers(viewModel: LauncherViewModel, catalog: Catalog, config: Launc
 
         if (page == Page.Settings) {
             SettingsPage(viewModel, catalog, config, isDefault, setDefault)
+        } else if (page == Page.WidgetPicker) {
+            WidgetPickerPage()
         } else {
             Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))) {
                 val sides = if (config.railOnLeft) Modifier.padding(start = 52.dp, end = 24.dp) else Modifier.padding(start = 24.dp, end = 52.dp)

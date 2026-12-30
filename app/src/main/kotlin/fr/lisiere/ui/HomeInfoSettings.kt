@@ -149,7 +149,7 @@ private fun CityChoice(viewModel: LauncherViewModel, city: City?) {
 }
 
 @Composable
-private fun Toggle(name: String, on: Boolean, onChange: (Boolean) -> Unit) {
+fun Toggle(name: String, on: Boolean, onChange: (Boolean) -> Unit) {
     Row(
         Modifier.fillMaxWidth().toggleable(on, role = Role.Switch, onValueChange = onChange).heightIn(min = 48.dp),
         verticalAlignment = Alignment.CenterVertically,

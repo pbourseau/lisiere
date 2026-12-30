@@ -50,6 +50,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import fr.lisiere.LauncherViewModel
 import fr.lisiere.R
+import fr.lisiere.Sheet
 import fr.lisiere.config.LauncherConfig
 import fr.lisiere.info.Event
 import fr.lisiere.info.Sky
@@ -77,7 +78,10 @@ fun HomeInfo(viewModel: LauncherViewModel, config: LauncherConfig) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { viewModel.refreshWeather() }
     }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Clock(now, WeatherSource.usable(weather, config, now))
+        Column {
+            Clock(now, WeatherSource.usable(weather, config, now))
+            if (config.screenTime) ScreenTimeLine(viewModel, now)
+        }
         if (config.agenda) {
             val events by viewModel.agenda.events.collectAsStateWithLifecycle(emptyList())
             val local = LocalDateTime.ofInstant(Instant.ofEpochMilli(now), ZoneId.systemDefault())
@@ -119,6 +123,17 @@ private fun Clock(now: Long, weather: Weather?) {
     Column {
         Text(time, color = Color.White, fontSize = 72.sp, lineHeight = 76.sp, letterSpacing = (-0.03).em, fontWeight = FontWeight.Light, maxLines = 1, style = shadow)
         Text(if (weather == null) date else stringResource(R.string.date_weather, date, weather.degrees, nameOf(weather)), fontSize = 16.sp, lineHeight = 21.sp, style = shadow)
+    }
+}
+
+@Composable
+private fun ScreenTimeLine(viewModel: LauncherViewModel, now: Long) {
+    val usage by viewModel.usage.collectAsStateWithLifecycle()
+    LaunchedEffect(now) { viewModel.refreshUsage() }
+    if (usage.isEmpty()) return
+    val total = durationOf((usage.values.sumOf { it.millis } / 60_000).toInt())
+    Box(Modifier.clip(RoundedCornerShape(12.dp)).clickable { viewModel.show(Sheet.ScreenTime) }.heightIn(min = 40.dp), contentAlignment = Alignment.CenterStart) {
+        Text(stringResource(R.string.screen_time_line, total), fontSize = 16.sp, style = onWallpaper())
     }
 }
 

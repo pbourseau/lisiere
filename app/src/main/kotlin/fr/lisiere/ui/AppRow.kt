@@ -33,6 +33,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.lisiere.R
 import fr.lisiere.apps.AppRepository
 import fr.lisiere.apps.ShownApp
@@ -100,8 +101,10 @@ fun ItemRow(
 
 @Composable
 fun AppIcon(app: ShownApp, mono: Boolean, repository: AppRepository) {
-    val icon by produceState(repository.cachedIcon(app.entry, mono), app.entry, mono) { value = repository.icon(app.entry, mono) }
-    Box(Modifier.size(44.dp).then(if (mono) Modifier.background(Color(0x33FFFFFF), CircleShape) else Modifier).clip(CircleShape)) {
+    val pack by repository.pack.collectAsStateWithLifecycle()
+    val icon by produceState(repository.cachedIcon(app.entry, mono), app.entry, mono, pack) { if (pack != null) value = repository.icon(app.entry, mono) }
+    // Une icône en couleur a déjà sa forme, celle du téléphone ou celle du pack.
+    Box(Modifier.size(44.dp).then(if (mono) Modifier.background(Color(0x33FFFFFF), CircleShape).clip(CircleShape) else Modifier)) {
         icon?.let { Image(it, contentDescription = null, Modifier.fillMaxSize()) }
     }
 }

@@ -22,6 +22,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,14 +36,19 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.lisiere.LauncherViewModel
+import fr.lisiere.Page
 import fr.lisiere.R
 import fr.lisiere.apps.Catalog
+import fr.lisiere.apps.IconPack
+import fr.lisiere.apps.IconPackInfo
 import fr.lisiere.config.Background
 import fr.lisiere.config.IconStyle
 import fr.lisiere.config.LauncherConfig
 import fr.lisiere.config.LauncherFont
 import fr.lisiere.config.TextSize
 import fr.lisiere.system.LockService
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 val SettingsButton = Color(0xFF2B3038)
 
@@ -62,6 +68,18 @@ fun SettingsPage(viewModel: LauncherViewModel, catalog: Catalog, config: Launche
             listOf(IconStyle.COLOR to R.string.icons_color, IconStyle.MONO to R.string.icons_mono, IconStyle.NONE to R.string.icons_none).named(),
             config.icons,
         ) { value -> viewModel.update { it.copy(icons = value) } }
+        if (config.icons == IconStyle.COLOR) {
+            val packs by produceState<List<IconPackInfo>?>(null, catalog) { value = withContext(Dispatchers.IO) { IconPack.installed(context) } }
+            when (val found = packs) {
+                null -> Unit
+
+                emptyList<IconPackInfo>() -> Section(R.string.setting_icon_pack) { Text(stringResource(R.string.icon_pack_missing), fontSize = 15.sp, lineHeight = 21.sp) }
+
+                else -> Choice(R.string.setting_icon_pack, listOf(null to stringResource(R.string.icon_pack_none)) + found.map { it.packageName to it.name }, config.iconPack) { value ->
+                    viewModel.update { it.copy(iconPack = value) }
+                }
+            }
+        }
         Choice(
             R.string.setting_font,
             listOf(LauncherFont.FIGTREE to "Figtree", LauncherFont.FRAUNCES to "Fraunces", LauncherFont.SPACE_MONO to "Space Mono", LauncherFont.SYSTEM to stringResource(R.string.font_system)),
@@ -92,6 +110,16 @@ fun SettingsPage(viewModel: LauncherViewModel, catalog: Catalog, config: Launche
 
         HomeInfoSettings(viewModel, config)
 
+        Section(R.string.setting_screen_time) {
+            Toggle(stringResource(R.string.show_screen_time), config.screenTime) { on -> viewModel.update { it.copy(screenTime = on) } }
+            if (config.screenTime || config.limits.isNotEmpty() || config.paused.isNotEmpty()) UsageAccess(viewModel, SettingsButton, Color.White)
+        }
+
+        Section(R.string.setting_widgets) {
+            Text(stringResource(R.string.widgets_hint), fontSize = 15.sp, lineHeight = 21.sp)
+            PillButton(stringResource(R.string.widget_add), SettingsButton, Color.White) { viewModel.show(Page.WidgetPicker) }
+        }
+
         Section(R.string.setting_lock) {
             if (lockActive) {
                 Text(stringResource(R.string.lock_on), fontSize = 16.sp)
@@ -100,6 +128,8 @@ fun SettingsPage(viewModel: LauncherViewModel, catalog: Catalog, config: Launche
                 PillButton(stringResource(R.string.lock_enable), SettingsButton, Color.White) { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
             }
         }
+
+        BackupSettings(viewModel)
 
         Section(R.string.setting_hidden_apps) {
             if (catalog.hidden.isEmpty()) Text(stringResource(R.string.hidden_apps_none), fontSize = 15.sp)

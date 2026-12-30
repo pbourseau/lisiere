@@ -33,6 +33,10 @@ fun HomePage(viewModel: LauncherViewModel, catalog: Catalog, config: LauncherCon
     val scroll = rememberScrollState()
     Column(Modifier.fillMaxSize()) {
         HomeInfo(viewModel, config)
+        if (config.widgets.isNotEmpty()) {
+            Spacer(Modifier.height(16.dp))
+            WidgetStack(viewModel, config)
+        }
         if (!isDefault) {
             Spacer(Modifier.height(20.dp))
             PillButton(stringResource(R.string.set_default), Panel, PanelInk, onClick = onSetDefault)
@@ -40,7 +44,7 @@ fun HomePage(viewModel: LauncherViewModel, catalog: Catalog, config: LauncherCon
         }
         Spacer(Modifier.weight(1f).height(24.dp))
         // Le défilement n'est actif que s'il sert : sinon le balayage vers le haut ouvre la recherche.
-        Column(Modifier.verticalScroll(scroll, enabled = scroll.canScrollForward || scroll.canScrollBackward)) {
+        Column(Modifier.swipeUpToSearch(viewModel).verticalScroll(scroll, enabled = scroll.canScrollForward || scroll.canScrollBackward)) {
             catalog.home.forEach { item ->
                 when (item) {
                     is HomeItem.App -> AppRow(item.app, config.icons, viewModel.repository, { viewModel.open(item.id) }, { viewModel.show(Sheet.AppMenu(item.id)) }, { viewModel.show(Sheet.Messages(item.id)) })
@@ -68,7 +72,13 @@ fun Modifier.homeGestures(viewModel: LauncherViewModel): Modifier {
             onDoubleTap = { if (page == Page.Home) LockService.lock() },
             onLongPress = { if (page == Page.Home) viewModel.show(Page.Settings) },
         )
-    }.pointerInput(Unit) {
+    }.swipeUpToSearch(viewModel)
+}
+
+@Composable
+private fun Modifier.swipeUpToSearch(viewModel: LauncherViewModel): Modifier {
+    val page by rememberUpdatedState(viewModel.page)
+    return pointerInput(Unit) {
         var travelled = 0f
         detectVerticalDragGestures(onDragStart = { travelled = 0f }) { change, amount ->
             travelled += amount

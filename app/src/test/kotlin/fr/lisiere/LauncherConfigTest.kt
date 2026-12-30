@@ -1,11 +1,13 @@
 package fr.lisiere
 
+import fr.lisiere.apps.IconPack
 import fr.lisiere.config.ConfigStore
 import fr.lisiere.config.Folder
 import fr.lisiere.config.IconStyle
 import fr.lisiere.config.LauncherConfig
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 class LauncherConfigTest {
     @Test
@@ -35,5 +37,32 @@ class LauncherConfigTest {
         assertEquals(config, ConfigStore.decode(ConfigStore.encode(config)))
         assertEquals(LauncherConfig(railOnLeft = true), ConfigStore.decode("""{"icons":"INCONNU","railOnLeft":true,"futur":1}"""))
         assertEquals(LauncherConfig(), ConfigStore.decode("pas du json"))
+    }
+
+    @Test
+    fun `une sauvegarde se restaure, sans toucher aux widgets du téléphone`() {
+        val saved = ConfigStore.export(LauncherConfig(favorites = listOf("a"), limits = mapOf("a" to 30), widgets = listOf(7)))
+        val restored = ConfigStore.import(saved, current = LauncherConfig(widgets = listOf(3)))
+        assertEquals(LauncherConfig(favorites = listOf("a"), limits = mapOf("a" to 30), widgets = listOf(3)), restored)
+    }
+
+    @Test
+    fun `un autre fichier n'est pas pris pour une sauvegarde`() {
+        listOf("", "{}", "[1]", """{"nom":"x"}""", "texte").forEach { assertNull(ConfigStore.import(it, LauncherConfig())) }
+    }
+
+    @Test
+    fun `déplacer un widget s'arrête aux bords de la pile`() {
+        val config = LauncherConfig(widgets = listOf(1, 2, 3))
+        assertEquals(listOf(2, 1, 3), config.moveWidget(1, 1).widgets)
+        assertEquals(config, config.moveWidget(3, 1))
+    }
+
+    @Test
+    fun `les packs d'icônes nomment les écrans en entier ou en abrégé`() {
+        assertEquals("a.b/a.b.Main", IconPack.componentOf("ComponentInfo{a.b/.Main}"))
+        assertEquals("a.b/c.Main", IconPack.componentOf("ComponentInfo{a.b/c.Main}"))
+        assertNull(IconPack.componentOf(":CALENDAR"))
+        assertNull(IconPack.componentOf(null))
     }
 }

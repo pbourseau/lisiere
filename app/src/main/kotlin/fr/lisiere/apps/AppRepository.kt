@@ -116,16 +116,29 @@ class AppRepository(private val context: Context, scope: CoroutineScope) {
         ).mapNotNull { name -> entries.firstOrNull { it.packageName == name && !it.work }?.id }.distinct()
     }
 
+    private val _pack = MutableStateFlow<IconPack?>(null)
+
+    /** Le pack d'icônes choisi ; `null` tant qu'on ne sait pas encore lequel, pour ne pas montrer les mauvaises. */
+    val pack: StateFlow<IconPack?> = _pack.asStateFlow()
+
+    /** Relit le pack s'il a changé ; à appeler aussi quand la liste des applis bouge, car lui aussi s'installe. */
+    suspend fun usePack(packageName: String?) = withContext(Dispatchers.IO) {
+        if (_pack.value?.key != IconPack.keyOf(context, packageName)) _pack.value = IconPack.load(context, packageName)
+    }
+
     fun cachedIcon(app: AppEntry, mono: Boolean): ImageBitmap? = icons[iconKey(app, mono)]
 
     suspend fun icon(app: AppEntry, mono: Boolean): ImageBitmap? = cachedIcon(app, mono) ?: withContext(Dispatchers.IO) {
         val info = infos[app.id] ?: return@withContext null
+        val key = iconKey(app, mono)
         val drawable = runCatching { if (mono) info.getIcon(0) else info.getBadgedIcon(0) }.getOrNull() ?: return@withContext null
+        val themed = if (mono) null else _pack.value?.icon("${info.componentName.packageName}/${info.componentName.className}")
+        if (themed != null) return@withContext themed.toBitmap(ICON_SIZE, ICON_SIZE).asImageBitmap().also { icons.put(key, it) }
         val bitmap = if (mono) monochrome(drawable) else drawable.toBitmap(ICON_SIZE, ICON_SIZE)
-        bitmap.asImageBitmap().also { icons.put(iconKey(app, mono), it) }
+        bitmap.asImageBitmap().also { icons.put(key, it) }
     }
 
-    private fun iconKey(app: AppEntry, mono: Boolean) = "${app.id}|${app.updatedAt}|$mono"
+    private fun iconKey(app: AppEntry, mono: Boolean) = "${app.id}|${app.updatedAt}|$mono|${_pack.value?.key}"
 
     /** La version à une couleur fournie par l'appli ; à défaut, son icône en gris. */
     private fun monochrome(icon: Drawable): Bitmap {

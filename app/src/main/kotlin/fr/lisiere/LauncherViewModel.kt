@@ -1,6 +1,8 @@
 package fr.lisiere
 
+import android.Manifest
 import android.app.Application
+import android.content.pm.PackageManager
 import android.widget.Toast
 import androidx.annotation.StringRes
 import androidx.compose.runtime.getValue
@@ -13,12 +15,18 @@ import fr.lisiere.apps.Catalog
 import fr.lisiere.config.ConfigStore
 import fr.lisiere.config.IconStyle
 import fr.lisiere.config.LauncherConfig
+import fr.lisiere.config.WeatherPlace
 import fr.lisiere.info.AgendaSource
+import fr.lisiere.info.AppUsage
+import fr.lisiere.info.ScreenTimeSource
 import fr.lisiere.info.WeatherSource
 import fr.lisiere.system.NotificationService
+import fr.lisiere.system.PendingWidget
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -35,6 +43,7 @@ sealed interface Page {
     data class Letter(val letter: Char) : Page
     data object Search : Page
     data object Settings : Page
+    data object WidgetPicker : Page
 }
 
 /** Le panneau ouvert en bas de l'écran. */
@@ -43,7 +52,12 @@ sealed interface Sheet {
     data class FolderChoice(val app: String) : Sheet
     data class FolderMenu(val folder: String) : Sheet
     data class FolderContent(val folder: String) : Sheet
-    data class Pause(val app: String) : Sheet
+
+    /** [usage] est connu si le temps d'écran est autorisé ; [limit] n'est là que si elle est dépassée. */
+    data class Pause(val app: String, val usage: AppUsage?, val limit: Int?) : Sheet
+    data class Limit(val app: String) : Sheet
+    data object ScreenTime : Sheet
+    data class WidgetMenu(val widget: Int) : Sheet
     data class Messages(val app: String) : Sheet
 }
 
@@ -53,6 +67,13 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     val agenda = AgendaSource(application)
     val weather = WeatherSource(application)
+    val screenTime = ScreenTimeSource(application)
+    val pendingWidget = PendingWidget()
+
+    private val _usage = MutableStateFlow<Map<String, AppUsage>>(emptyMap())
+
+    /** Le temps passé aujourd'hui dans chaque appli, par nom de paquet. */
+    val usage: StateFlow<Map<String, AppUsage>> = _usage.asStateFlow()
 
     val config: StateFlow<LauncherConfig> = store.config
     val catalog: StateFlow<Catalog> = combine(repository.apps.filterNotNull(), store.config, ::Catalog)
@@ -65,6 +86,9 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         private set
 
     init {
+        viewModelScope.launch {
+            combine(repository.apps.filterNotNull(), store.config.map { it.iconPack }.distinctUntilChanged()) { _, pack -> pack }.collectLatest(repository::usePack)
+        }
         warmIcons()
         if (store.config.value.favorites == null) {
             viewModelScope.launch {
@@ -76,7 +100,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     /** Charge les icônes d'avance : elles sont déjà là quand le doigt parcourt l'alphabet. */
     private fun warmIcons() = viewModelScope.launch {
-        combine(catalog, store.config.map { it.icons }.distinctUntilChanged(), ::Pair).collectLatest { (catalog, style) ->
+        combine(catalog, store.config.map { it.icons }.distinctUntilChanged(), repository.pack.filterNotNull()) { catalog, style, _ -> catalog to style }.collectLatest { (catalog, style) ->
             if (style != IconStyle.NONE) catalog.apps.forEach { repository.icon(it.entry, mono = style == IconStyle.MONO) }
         }
     }
@@ -107,7 +131,34 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun open(app: String) {
-        if (app in config.value.paused) show(Sheet.Pause(app)) else launch(app)
+        val limit = config.value.limits[app]
+        val paused = app in config.value.paused
+        if (!paused && limit == null) return launch(app)
+        viewModelScope.launch {
+            refreshUsage().join()
+            val used = catalog.value.app(app)?.let { _usage.value[it.entry.packageName] }
+            val passed = limit?.takeIf { used != null && used.minutes >= it }
+            if (paused || passed != null) show(Sheet.Pause(app, used, passed)) else launch(app)
+        }
+    }
+
+    fun refreshUsage() = viewModelScope.launch { _usage.value = screenTime.today() }
+
+    fun export(): String = ConfigStore.export(config.value)
+
+    /** Remplace les réglages par ceux du fichier ; `false` si ce n'est pas une sauvegarde. */
+    fun import(file: String): Boolean {
+        val saved = ConfigStore.import(file, config.value) ?: return false
+
+        // Sur un autre téléphone, ces autorisations n'ont pas encore été données.
+        fun allowed(permission: String) = getApplication<Application>().checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
+        update {
+            saved.copy(
+                agenda = saved.agenda && allowed(Manifest.permission.READ_CALENDAR),
+                weather = saved.weather.takeUnless { it == WeatherPlace.POSITION && !allowed(Manifest.permission.ACCESS_COARSE_LOCATION) } ?: WeatherPlace.NONE,
+            )
+        }
+        return true
     }
 
     fun launch(app: String) {
